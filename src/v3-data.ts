@@ -20,6 +20,7 @@ export interface RegistryEntry {
   accountKeys?: Record<string, string> // company key → LinkedIn account name (when each account has its own Streak pipeline)
   linalysis?: string[]    // Linalysis account email(s) of the LinkedIn profile used for the campaign
   reportTo?: string       // default professional email(s) of the person(s) we run the campaign for — Settings overrides
+  pipeline?: string       // Streak pipeline key used when no company record exists for keys[0] (code-level default)
   services: Services      // what Gershon delivers for this client (Olivier's table, 2026-10-28); Settings can override
 }
 
@@ -39,8 +40,8 @@ export const CLIENT_REGISTRY: RegistryEntry[] = [
   { no: 245, name: 'PhiTech Bioinformatics', reportTo: 'tunahan.cakir@phitech.bio', keys: ['phitech-bioinformatics'], socialId: 'cmoda8pxb000pmayx7fbslr0j', services: ALL },
   { no: 246, name: 'Enzymicals AG',          reportTo: 'david.liese@enzymicals.com', keys: ['enzymicals-ag'],          socialId: 'cmrumcbd6000011b111l8s53r', services: ALL, linalysis: ['david.liese12@gmail.com'] },
   { no: 247, name: 'Flying Secoya',          reportTo: 'charles@flyingsecoya.io', keys: ['flying-secoya'],          socialId: 'cmrnknd4e0000q7qo69o3193g', services: ALL },
-  { no: 248, name: 'Meteor Biotech',         reportTo: 'amos.lee@meteorbiotech.com', keys: ['meteor-biotech'],         socialId: 'cmrnkoevh0005q7qosaedk2ox', services: ALL, linalysis: ['amoslee89@gmail.com'] },
-  { no: 250, name: 'Amphasys',               reportTo: 'markus.bernasconi@amphasys.com', keys: [],                         socialId: 'cmv6rya4i0001nh4l1a92cf48', services: ALL, linalysis: ['markus.bernasconi@amphasys.com'] },
+  { no: 248, name: 'Meteor Biotech',         reportTo: 'amos.lee@meteorbiotech.com', keys: ['meteor-biotech'],         socialId: 'cmrumd4gb000c11b193zq0t2h', services: ALL, linalysis: ['amoslee89@gmail.com'] },
+  { no: 250, name: 'Amphasys',               reportTo: 'markus.bernasconi@amphasys.com', keys: ['amphasys'],               socialId: 'cmv6rya4i0001nh4l1a92cf48', services: ALL, pipeline: 'agxzfm1haWxmb29nYWVyPAsSDE9yZ2FuaXphdGlvbiIVZ2Vyc2hvbmNvbnN1bHRpbmcuY29tDAsSCFdvcmtmbG93GICAldSgjJUIDA', linalysis: ['markus.bernasconi@amphasys.com'] },
 ]
 
 // Lost clients (Oct 2026): data kept, never shown — Manoeuvre Group, Urban Factory, APM Music.
@@ -502,6 +503,16 @@ async function collectNetwork(reports: SiReport[], win: MonthWin, prev: MonthWin
   }
 }
 
+// A stored Straight-in line belongs to a client when it resolved to one of its company
+// keys, or — for lines saved before the client had a company key (companyKey null) —
+// when its campaign label starts with the client's name (e.g. "Amphasys AG").
+const siN = (x: any) => String(x || '').toLowerCase().replace(/[^a-z0-9]+/g, '')
+function ownsEntry(entry: RegistryEntry, e: any): boolean {
+  if (e.companyKey) return entry.keys.includes(e.companyKey)
+  const n = siN(e.label), nm = siN(entry.name)
+  return !!n && nm.length >= 5 && n.indexOf(nm) === 0
+}
+
 // Report ids for a client: each company's current id + every link of the latest
 // stored Straight-in week that resolved to one of its companies (a client with two
 // campaigns under one company key, e.g. Altavia, has two entries there). The links of
@@ -515,13 +526,13 @@ async function reportsFor(kv: KVNamespace, entry: RegistryEntry, companies: any[
     if (latest) {
       const wk = JSON.parse((await kv.get(latest)) || '{}')
       for (const e of (wk.entries || [])) {
-        if (e.reportId && e.companyKey && entry.keys.includes(e.companyKey)) out.set(e.reportId, { reportId: e.reportId, label: e.label || e.companyKey })
+        if (e.reportId && ownsEntry(entry, e)) out.set(e.reportId, { reportId: e.reportId, label: e.label || e.companyKey })
       }
     }
     for (const name of names.slice(-8)) {
       const wk = JSON.parse((await kv.get(name)) || '{}')
       for (const e of (wk.entries || [])) {
-        if (e.reportId && e.companyKey && entry.keys.includes(e.companyKey) && !out.has(e.reportId)) out.set(e.reportId, { reportId: e.reportId, label: e.label || e.companyKey, oppsOnly: true })
+        if (e.reportId && ownsEntry(entry, e) && !out.has(e.reportId)) out.set(e.reportId, { reportId: e.reportId, label: e.label || e.companyKey, oppsOnly: true })
       }
     }
   } catch { /* fall back to company ids */ }
@@ -688,6 +699,10 @@ export async function collectClientMonth(env: { COMPANIES_KV: KVNamespace }, dep
   const settings = s || await readSettings(env.COMPANIES_KV)
   const win = monthWin(monthKey), prev = monthWin(win.prevKey)
   const regCompanies = (await Promise.all(entry.keys.map(k => deps.getCompany(env.COMPANIES_KV, k).catch(() => null)))).filter(Boolean)
+  // Registry default pipeline (e.g. #250 Amphasys) when the company has no record in Admin yet.
+  if (entry.pipeline && !regCompanies.some((co: any) => co?.pipelineKey)) {
+    regCompanies.push({ key: entry.keys[0] || `client-${entry.no}`, name: entry.name, pipelineKey: entry.pipeline, url: `https://www.streak.com/a/pipelines/${entry.pipeline}` })
+  }
   const svc = servicesFor(entry, settings)
   // Account profiles from Settings: a Streak link on an account gives it its own pipeline
   // (leads split per account); the same link on two accounts = shared, shown combined.
@@ -797,7 +812,7 @@ export function portfolioOf(month: MonthWin, clients: ClientMonth[], s: V3Settin
     month, clients,
     totals: {
       posts, postsTarget, postsPct: pctOf(posts, postsTarget), engagement: P.reduce((a, c) => a + c.promote!.engagement, 0),
-      sent, accepted, rate, ratePct: pctOf(rate, s.acceptTarget), opportunities: N.reduce((a, c) => a + c.network!.opportunities, 0),
+      sent, accepted, rate, ratePct: pctOf(rate, s.acceptTarget), opportunities: N.reduce((a, c) => a + c.promote!.engagement, 0),
       newLeads, leadsTarget, leadsPct: pctOf(newLeads, leadsTarget), meetings: E.reduce((a, c) => a + c.engage!.meetings, 0),
       score: scores.length ? Math.round(scores.reduce((a, b) => a + b, 0) / scores.length) : null,
     },

@@ -1,5 +1,5 @@
 # client.gershon.ai — status
-Last updated: 2026-11-19
+Last updated: 2026-12-01
 
 ## Current state
 - Hono on Cloudflare Pages (project gershoncrm-client), domains client.gershon.ai / client.gershoncrm.com.
@@ -7,6 +7,7 @@ Last updated: 2026-11-19
 - Deploy route: merge to main → GitHub Actions builds and deploys (CI bumps the patch version).
 
 ## ✅ Done
+- ✅ 2026-12-01: #250 Amphasys wired — registry key `amphasys` + registry `pipeline` default (Streak "Amphasys AG - LG", gershonconsulting.com org) used when Admin has no company record; stored Straight-in weeks whose line had no company (companyKey null) now match a client by label prefix ("Amphasys AG"), so past weeks count.
 - ✅ 2026-11-19: /login page renamed "Client by Gershon.AI" (title + heading) via src/entry.ts (login route is declared before the title middleware); text only. CI bumps the patch version on deploy.
 - ✅ 2026-11-19: "Client by Gershon.AI" wordmark + visible footer version on the landing page, v3 titles/sidebar (src/page-title.ts).
 - ✅ 2026-11-10: POST /api/machine/leads — read-only lead counts per client (total, week, previous week, last 30 days, months, average per month) for health.gershon.ai's Business tab. Auth = SHA-256 of the client-platform-matrix secret; no new secret.
