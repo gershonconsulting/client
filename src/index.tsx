@@ -185,7 +185,8 @@ function socialFetch(path: string): Promise<Response> {
   const [p, q = ''] = path.split('?')
   const resource = p.endsWith('/api/clients') ? 'clients'
     : p.endsWith('/api/analytics/summary') ? 'summary'
-    : p.endsWith('/api/followers') ? 'followers' : ''
+    : p.endsWith('/api/followers') ? 'followers'
+    : p.endsWith('/api/promote/published') ? 'published' : ''
   if (!resource || !_socialPromoteKey) return fetch(`${SOCIAL_API_BASE}${path}`)
   const params = new URLSearchParams(q)
   params.delete('light')

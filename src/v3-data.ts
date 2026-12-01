@@ -389,7 +389,55 @@ async function collectPromote(deps: Deps, entry: RegistryEntry, win: MonthWin, p
   }
 }
 
+// Olivier, 2026-12-01: "Valos — we are collecting all posts, not just the posts we created.
+// We should only use Publish from December on." From this month on, Promote counts only the
+// posts Gershon published through Publish (social.gershon.ai ?resource=published); earlier
+// months keep the collected-posts figures they were reported with.
+export const PUBLISH_ONLY_FROM = '2026-12-01'
+
+async function collectPromotePublished(deps: Deps, entry: RegistryEntry, id: string, win: MonthWin, prev: MonthWin, s: V3Settings, why: { v: string }) {
+  const q = (a: string, b: string) => socialJson(deps, `/api/promote/published?clientId=${id}&from=${a}&to=${b}`)
+  const [cur, before, foll] = await Promise.all([
+    q(win.start, win.end), q(prev.start, prev.end),
+    socialJson(deps, `/api/followers?clientId=${id}`),
+  ])
+  if (!cur?.data) { why.v = 'social.gershon.ai did not answer for posts published through Publish (Promote key refused or client id not found).'; return null }
+  const d = cur.data
+  const pbd: any[] = d.postsByDay || []
+  const daily: { date: string; posts: number }[] = []
+  for (let x = win.start; x <= win.end; x = dPlus(x, 1)) {
+    const row = pbd.find(r => r.date === x)
+    daily.push({ date: x, posts: row ? (row.total || 0) : 0 })
+  }
+  const t = d.totals || {}
+  const posts = t.posts || 0
+  const platforms = Object.keys(d.byPlatform || {})
+    .map(p => p === 'TWITTER' ? 'X' : p === 'LINKEDIN' ? 'LinkedIn' : p.charAt(0) + p.slice(1).toLowerCase())
+  let followers = 0, followersGrowth = 0
+  const snaps: any[] = foll?.data?.snapshots || []
+  const summary = foll?.data?.summary || {}
+  for (const p of new Set<string>([...Object.keys(summary), ...snaps.map(x => x.platform)])) {
+    const ps = snaps.filter(x => x.platform === p).sort((a, b) => String(a.snapshotDateLocal).localeCompare(String(b.snapshotDateLocal)))
+    const atOrBefore = (dd: string) => { let v: number | null = null; for (const x of ps) { if (x.snapshotDateLocal <= dd) v = x.followerCount || 0 } return v }
+    const endV = atOrBefore(win.end) ?? (summary[p]?.count || 0)
+    const startV = atOrBefore(dPlus(win.start, -1)) ?? (ps.find(x => x.snapshotDateLocal >= win.start)?.followerCount ?? endV)
+    followers += endV || 0
+    followersGrowth += (endV || 0) - (startV || 0)
+  }
+  const tp = (d.topPosts || [])[0]
+  const tg = promoteTargetFor(s, entry.no, win)
+  if (!posts) why.v = `No post published through Publish in ${win.label} yet (Promote counts Publish posts only since December 2026).`
+  return {
+    posts, prevPosts: before?.data?.totals?.posts || 0, target: tg.target, pct: pctOf(posts, tg.target),
+    perDay: win.workingDays ? r1(posts / win.workingDays) : 0, targetLabel: tg.label,
+    likes: t.likes || 0, comments: t.comments || 0, shares: t.shares || 0, engagement: t.engagement || 0,
+    followers, followersGrowth, platforms, daily,
+    topPost: tp && tp.engagement > 0 ? { snippet: cleanText(String(tp.snippet || '')).slice(0, 220), url: tp.postUrl || '', engagement: tp.engagement, date: tp.date || '', platform: tp.platform || '' } : null,
+  }
+}
+
 async function collectPromoteOne(deps: Deps, entry: RegistryEntry, id: string, win: MonthWin, prev: MonthWin, s: V3Settings, why: { v: string } = { v: '' }) {
+  if (win.start >= PUBLISH_ONLY_FROM) return collectPromotePublished(deps, entry, id, win, prev, s, why)
   const today = todayNY()
   const sinceStart = dDiff(win.start, today) + 1
   const sincePrev = Math.min(365, dDiff(prev.start, today) + 1)

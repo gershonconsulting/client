@@ -170,7 +170,7 @@ ${resendOk ? '' : `<div class="summary" style="border-left-color:var(--warn)"><d
 <form id="settingsForm">
 <div class="grid cols-2">
  <div class="card"><div class="card-header"><h3>Targets</h3></div>
-  <div class="field"><label>Promote — posts target</label><div style="display:flex;gap:8px"><input name="promoteTarget" type="number" step="0.5" min="0.5" value="${s.promoteTarget}" style="width:110px"><select name="promoteUnit"><option value="day"${s.promoteUnit === 'day' ? ' selected' : ''}>per working day</option><option value="week"${s.promoteUnit === 'week' ? ' selected' : ''}>per week</option></select></div><div class="hint">Counted from social.gershon.ai — every post published on LinkedIn or X.</div></div>
+  <div class="field"><label>Promote — posts target</label><div style="display:flex;gap:8px"><input name="promoteTarget" type="number" step="0.5" min="0.5" value="${s.promoteTarget}" style="width:110px"><select name="promoteUnit"><option value="day"${s.promoteUnit === 'day' ? ' selected' : ''}>per working day</option><option value="week"${s.promoteUnit === 'week' ? ' selected' : ''}>per week</option></select></div><div class="hint">Counted from social.gershon.ai. From December 2026: only the posts we published through Publish (LinkedIn + X); earlier months: every collected post.</div></div>
   <div class="field"><label>Network — acceptance-rate target (%)</label><input name="acceptTarget" type="number" min="1" max="100" value="${s.acceptTarget}"></div>
   <div class="field"><label>Engage — new qualified leads per LinkedIn user per month</label><input name="leadsPerMonth" type="number" min="1" value="${s.leadsPerMonth}"></div>
  </div>
