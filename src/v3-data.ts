@@ -19,6 +19,7 @@ export interface RegistryEntry {
   promote?: boolean       // false = social content creation is not part of the project
   campaigns?: string[]    // LinkedIn campaigns (Straight-in) run under this one client number
   accountKeys?: Record<string, string> // company key → LinkedIn account name (when each account has its own Streak pipeline)
+  accountPromote?: string[] // multi-account clients: the LinkedIn accounts that have Promote (others show "Not in plan"); absent = all accounts
   linalysis?: string[]    // Linalysis account email(s) of the LinkedIn profile used for the campaign
   reportTo?: string       // default professional email(s) of the person(s) we run the campaign for — Settings overrides
   pipeline?: string       // Streak pipeline key used when no company record exists for keys[0] (code-level default)
@@ -32,11 +33,11 @@ const NE: Services = { promote: false, network: true, engage: true }
 const P_ONLY: Services = { promote: true, network: false, engage: false }
 
 export const CLIENT_REGISTRY: RegistryEntry[] = [
-  // 175 and 229: one client number, two LinkedIn campaigns each, no Promote (Olivier, 2026-10-13)
+  // 175 and 229: one client number, two LinkedIn campaigns each. No Promote for 175; 229 Promote on Alexandre only (Olivier, 2026-12-01)
   { no: 175, name: 'Finance Montreal',       reportTo: 'steve.gauthier@finance-montreal.com, noza.mutalova@finance-montreal.com', keys: ['finance-montreal', 'finance-montreal-noza'], socialId: 'cmp0eqm9o000rbqj3ayeto7zp', services: NE, campaigns: ['Steve', 'Noza'], accountKeys: { 'finance-montreal': 'Steve', 'finance-montreal-noza': 'Noza' } },
   { no: 200, name: 'MAbSilico',              reportTo: 'vincent.puard@mabsilico.com', keys: ['mabsilico'],              socialId: 'cmnzg13dn0000j4oeke3nh3ko', services: NE, linalysis: ['vincent.puard@gmail.com'] },
   { no: 212, name: 'Wallix',                 reportTo: 'ldescormiers@wallix.com', keys: ['wallix'],                 socialId: 'cmp0eqlsx000dbqj3hmvwldbe', services: P_ONLY },
-  { no: 229, name: 'Altavia',                reportTo: 'abougel@altavia.co, arouleau@altavia.co', keys: ['altavia', 'altavia-alexandre'], socialId: 'cmp0eqm3y000mbqj321j14ksw', services: NE, campaigns: ['Anne', 'Alexandre'], accountKeys: { 'altavia': 'Anne', 'altavia-alexandre': 'Alexandre' }, linalysis: ['abougel@altavia.co'] },
+  { no: 229, name: 'Altavia',                reportTo: 'abougel@altavia.co, arouleau@altavia.co', keys: ['altavia', 'altavia-alexandre'], socialId: 'cmp0eqm3y000mbqj321j14ksw', services: ALL, accountPromote: ['Alexandre'], campaigns: ['Anne', 'Alexandre'], accountKeys: { 'altavia': 'Anne', 'altavia-alexandre': 'Alexandre' }, linalysis: ['abougel@altavia.co'] },
   { no: 233, name: 'Valos',                  reportTo: 'dmitri.petratchenko@valos.it', keys: ['valos'],                  socialId: 'cmp0eqlp4000abqj325ow1eyf', services: ALL, linalysis: ['dmitri.petratchenko@valos.it'] },
   { no: 245, name: 'PhiTech Bioinformatics', reportTo: 'tunahan.cakir@phitech.bio', keys: ['phitech-bioinformatics'], socialId: 'cmoda8pxb000pmayx7fbslr0j', services: ALL },
   { no: 246, name: 'Enzymicals AG',          reportTo: 'david.liese@enzymicals.com', keys: ['enzymicals-ag'],          socialId: 'cmrumcbd6000011b111l8s53r', services: ALL, linalysis: ['david.liese12@gmail.com'] },
@@ -273,6 +274,7 @@ export interface ClientMonth {
 // engage null = the accounts share one Streak pipeline (shown combined).
 export interface AccountRow {
   name: string
+  promote?: boolean  // Promote sold for this account (multi-account clients, registry accountPromote)
   network: null | { label: string; sent: number; accepted: number; rate: number; opportunities: number }
   engage: null | { newLeads: number; target: number; pct: number; meetings: number; activeLeads: number }
 }
@@ -695,7 +697,7 @@ export function computeGaps(entry: RegistryEntry, cm: ClientMonth, win: MonthWin
 const emailsOf = (s: string) => s.split(/[,;\s]+/).map(x => x.trim()).filter(x => x.includes('@'))
 
 // Split a multi-account client into one row per LinkedIn account (always all of them, even with no data).
-function accountRows(entry: RegistryEntry, N: ClientMonth['network'], E: ClientMonth['engage'], s: V3Settings, profileKeys: Record<string, string> = {}): AccountRow[] | undefined {
+function accountRows(entry: RegistryEntry, N: ClientMonth['network'], E: ClientMonth['engage'], s: V3Settings, profileKeys: Record<string, string> = {}, promoteOn = true): AccountRow[] | undefined {
   const names = entry.campaigns || []
   if (names.length < 2) return undefined
   const camps = N?.campaigns || []
@@ -714,7 +716,8 @@ function accountRows(entry: RegistryEntry, N: ClientMonth['network'], E: ClientM
     // goal is per account; current month is compared pro rata, like the client total
     const soFar = E?.soFar != null && E.target ? E.soFar * goal / E.target : goal
     const engage = bc ? { newLeads: bc.newLeads, target: goal, pct: pctOf(bc.newLeads, soFar), meetings: bc.meetings, activeLeads: bc.activeLeads } : null
-    return { name, network, engage }
+    const promote = promoteOn && (!entry.accountPromote || entry.accountPromote.includes(name))
+    return { name, promote, network, engage }
   })
 }
 
@@ -756,7 +759,7 @@ export async function collectClientMonth(env: { COMPANIES_KV: KVNamespace }, dep
     svc.network ? collectProfile(deps, entry, win, settings).catch(e => { errors.push('profile: ' + e.message); return null }) : Promise.resolve(null),
   ])
   const network = svc.network ? applySiMonthly(network0, entry, win, prev, settings) : network0
-  const accounts = accountRows(entry, network, engage, settings, profileKeys)
+  const accounts = accountRows(entry, network, engage, settings, profileKeys, svc.promote)
   const cm: ClientMonth = { promoteWhy: svc.promote && !promote ? why.v || undefined : undefined, accounts, no: entry.no, name: entry.name, keys: entry.keys, promoteInPlan: svc.promote, services: svc, campaigns: entry.campaigns || [], month: win.key, generatedAt: new Date().toISOString(), promote, network, engage, profile, gaps: [], errors }
   const pk = (companies.find((co: any) => co?.pipelineKey) as any)?.pipelineKey
   cm.gaps = computeGaps(entry, cm, win, settings, reports.filter(r => !r.oppsOnly).length > 0, !!pk, !!deps.linalysisFetch, pk ? `https://www.streak.com/a/pipelines/${pk}` : undefined)
