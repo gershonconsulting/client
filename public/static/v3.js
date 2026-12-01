@@ -48,6 +48,16 @@
     var e = cm.engage;
     return '<div class="chan"><div class="v">' + fmt(e.newLeads) + ' new leads <span class="pill ' + band(e.pct) + '">' + e.pct + '%</span></div>' + bar(e.pct) + '<div class="s">goal ' + e.target + '/month · ' + fmt(e.meetings) + ' meetings · ' + fmt(e.activeLeads) + ' active</div></div>';
   }
+  // One line per LinkedIn account for multi-account clients (Finance Montreal: Steve + Noza, Altavia: Anne + Alexandre)
+  function accRow(r, cm, a, s) {
+    var an = a.network, ae = a.engage, np = an ? Math.round(an.rate / s.acceptTarget * 100) : null;
+    var cP = cm.promoteInPlan === false ? offCell('No social content for this client') : '<div class="chan"><div class="v muted">Client level</div><div class="s">See total line</div></div>';
+    var cN = !on(cm, 'network') ? offCell('No LinkedIn campaign for this client') : an ? '<div class="chan"><div class="v">' + an.rate + '% accepted <span class="pill ' + band(nb(np)) + '">' + np + '%</span></div>' + bar(nb(np)) + '<div class="s">' + fmt(an.accepted) + ' of ' + fmt(an.sent) + ' invites · ' + fmt(an.opportunities) + ' opps</div></div>' : '<div class="chan"><div class="v muted">No campaign report</div><div class="s">Link a Straight-in report for ' + esc(a.name) + '</div>' + bar(null) + '</div>';
+    var cE = !on(cm, 'engage') ? offCell('No lead pipeline for this client') : ae ? '<div class="chan"><div class="v">' + fmt(ae.newLeads) + ' new leads <span class="pill ' + band(ae.pct) + '">' + ae.pct + '%</span></div>' + bar(ae.pct) + '<div class="s">goal ' + ae.target + '/month · ' + fmt(ae.meetings) + ' meetings · ' + fmt(ae.activeLeads) + ' active</div></div>' : '<div class="chan"><div class="v muted">Shared pipeline</div><div class="s">Leads counted on the total line</div></div>';
+    var parts = [an ? np : null, ae ? ae.pct : null].filter(function (v) { return v != null; });
+    var sc = parts.length ? Math.round(parts.map(function (p) { return Math.min(100, p); }).reduce(function (x, y) { return x + y; }, 0) / parts.length) : null;
+    return '<tr class="row acc-row" data-acc="' + r.no + '" onclick="location.href=\'/client/' + r.no + '\'" style="background:var(--surface-2,#fafafa)"><td style="padding-left:28px"><span class="cno">' + r.no + '</span> <b>' + esc(r.name) + ' · ' + esc(a.name) + '</b><div class="muted" style="font-size:11px;font-weight:400">LinkedIn account</div></td><td>' + cP + '</td><td>' + cN + '</td><td>' + cE + '</td><td class="hide-sm" style="text-align:center">' + scoreBadge(sc) + '</td></tr>';
+  }
   function scoreBadge(v) { return '<span class="score ' + band(v) + '">' + (v == null ? '—' : v + '%') + '</span>'; }
   function getJSON(u) { return fetch(u, { credentials: 'same-origin' }).then(function (r) { if (r.status === 401) { location.href = '/login?next=' + encodeURIComponent(location.pathname); throw new Error('auth'); } return r.json(); }); }
 
@@ -76,7 +86,9 @@
               if (my !== gen) return;
               var cm = d.client; results[r.no] = cm;
               var tr = document.querySelector('tr[data-no="' + r.no + '"]');
-              tr.innerHTML = '<td><span class="cno">' + r.no + '</span> <b>' + esc(r.name) + '</b>' + accLine(cm) + '</td><td>' + chanP(cm) + '</td><td>' + chanN(cm) + '</td><td>' + chanE(cm) + '</td><td class="hide-sm" style="text-align:center">' + scoreBadge(score(cm)) + '</td>';
+              var multi = (cm.accounts || []).length > 1;
+              tr.innerHTML = '<td><span class="cno">' + r.no + '</span> <b>' + esc(r.name) + '</b>' + (multi ? '<div class="muted" style="font-size:11px;font-weight:400">Total · ' + cm.accounts.length + ' accounts</div>' : accLine(cm)) + '</td><td>' + chanP(cm) + '</td><td>' + chanN(cm) + '</td><td>' + chanE(cm) + '</td><td class="hide-sm" style="text-align:center">' + scoreBadge(score(cm)) + '</td>';
+              if (multi) tr.insertAdjacentHTML('afterend', cm.accounts.map(function (a) { return accRow(r, cm, a, s); }).join(''));
               totals(d.month, s);
             }).catch(function () { }).then(function () { running--; next(); });
           })(queue.shift());
