@@ -51,10 +51,11 @@
   // One line per LinkedIn account for multi-account clients (Finance Montreal: Steve + Noza, Altavia: Anne + Alexandre)
   function accRow(r, cm, a, s) {
     var an = a.network, ae = a.engage, np = an ? Math.round(an.rate / s.acceptTarget * 100) : null;
-    var cP = cm.promoteInPlan === false ? offCell('No social content for this client') : '<div class="chan"><div class="v muted">Client level</div><div class="s">See total line</div></div>';
+    var pAcc = (cm.accounts || []).filter(function (x) { return x.promote !== false; }).length;
+    var cP = cm.promoteInPlan === false || a.promote === false ? offCell('No social content for this account') : pAcc === 1 ? chanP(cm) : '<div class="chan"><div class="v muted">Client level</div><div class="s">See total line</div></div>';
     var cN = !on(cm, 'network') ? offCell('No LinkedIn campaign for this client') : an ? '<div class="chan"><div class="v">' + an.rate + '% accepted <span class="pill ' + band(nb(np)) + '">' + np + '%</span></div>' + bar(nb(np)) + '<div class="s">' + fmt(an.accepted) + ' of ' + fmt(an.sent) + ' invites · ' + fmt(an.opportunities) + ' opps</div></div>' : '<div class="chan"><div class="v muted">No campaign report</div><div class="s">Link a Straight-in report for ' + esc(a.name) + '</div>' + bar(null) + '</div>';
     var cE = !on(cm, 'engage') ? offCell('No lead pipeline for this client') : ae ? '<div class="chan"><div class="v">' + fmt(ae.newLeads) + ' new leads <span class="pill ' + band(ae.pct) + '">' + ae.pct + '%</span></div>' + bar(ae.pct) + '<div class="s">goal ' + ae.target + '/month · ' + fmt(ae.meetings) + ' meetings · ' + fmt(ae.activeLeads) + ' active</div></div>' : '<div class="chan"><div class="v muted">Shared pipeline</div><div class="s">Leads counted on the total line</div></div>';
-    var parts = [an ? np : null, ae ? ae.pct : null].filter(function (v) { return v != null; });
+    var parts = [pAcc === 1 && a.promote !== false && cm.promote ? cm.promote.pct : null, an ? np : null, ae ? ae.pct : null].filter(function (v) { return v != null; });
     var sc = parts.length ? Math.round(parts.map(function (p) { return Math.min(100, p); }).reduce(function (x, y) { return x + y; }, 0) / parts.length) : null;
     return '<tr class="row acc-row" data-acc="' + r.no + '" onclick="location.href=\'/client/' + r.no + '\'" style="background:var(--surface-2,#fafafa)"><td style="padding-left:28px"><span class="cno">' + r.no + '</span> <b>' + esc(r.name) + ' · ' + esc(a.name) + '</b><div class="muted" style="font-size:11px;font-weight:400">LinkedIn account</div></td><td>' + cP + '</td><td>' + cN + '</td><td>' + cE + '</td><td class="hide-sm" style="text-align:center">' + scoreBadge(sc) + '</td></tr>';
   }
@@ -68,7 +69,7 @@
       var my = ++gen, m = monthKey(current);
       results = {};
       $('rows').innerHTML = reg.clients.map(function (r) {
-        return '<tr class="row" data-no="' + r.no + '" onclick="location.href=\'/client/' + r.no + '\'"><td><span class="cno">' + r.no + '</span> <b>' + esc(r.name) + '</b></td><td colspan="3"><span class="skeleton">loading three channels………………………………………………</span></td><td class="hide-sm"></td></tr>';
+        return '<tr class="row" data-no="' + r.no + '" onclick="location.href=\'/client/' + r.no + '\'"><td><span class="cno">' + r.no + '</span> <b>' + esc(r.name) + '</b></td><td colspan="3"><span class="skeleton">loading three channels…………………………………………</span></td><td class="hide-sm"></td></tr>';
       }).join('');
       $('kpis').innerHTML = '';
       $('summaryText').innerHTML = '<span class="skeleton">Loading the portfolio…………………………</span>';
@@ -204,7 +205,7 @@
               var an = a.network, ae = a.engage;
               var net = an ? '<div class="stat-grid">' + stat('Invitations', fmt(an.sent)) + stat('Accepted', fmt(an.accepted) + ' · ' + an.rate + '%') + stat('Opportunities', fmt(an.opportunities)) + '</div><div style="margin:6px 0 10px">' + bar(nb(Math.round(an.rate / s.acceptTarget * 100))) + '</div>' : '<div class="note">No Straight-in report linked for ' + esc(a.name) + '. <a href="/straightin" style="color:var(--brand);font-weight:600">Straight-in links</a></div>';
               var eng = ae ? '<div class="stat-grid">' + stat('New leads', fmt(ae.newLeads) + ' / ' + ae.target) + stat('Meetings', fmt(ae.meetings)) + stat('Active', fmt(ae.activeLeads)) + '</div><div style="margin-top:6px">' + bar(ae.pct) + '</div>' : (e ? '<div class="muted" style="font-size:12px">Leads: shared pipeline with the other account (' + fmt(e.newLeads) + ' new for the client).</div>' : '');
-              return '<div style="border:1px solid var(--border);border-radius:10px;padding:12px"><div style="font-weight:800;font-size:15px;margin-bottom:6px">' + esc(a.name) + (an && an.label && an.label.toLowerCase() !== a.name.toLowerCase() ? ' <span class="muted" style="font-weight:400;font-size:12px">' + esc(an.label) + '</span>' : '') + '</div>' + net + eng + '</div>';
+              return '<div style="border:1px solid var(--border);border-radius:10px;padding:12px"><div style="font-weight:800;font-size:15px;margin-bottom:6px">' + esc(a.name) + (an && an.label && an.label.toLowerCase() !== a.name.toLowerCase() ? ' <span class="muted" style="font-weight:400;font-size:12px">' + esc(an.label) + '</span>' : '') + '</div>' + (cm.promoteInPlan !== false ? '<div class="muted" style="font-size:12px;margin-bottom:6px"><i class="fas fa-bullhorn"></i> Promote: ' + (a.promote === false ? 'not in plan' : 'in plan') + '</div>' : '') + net + eng + '</div>';
             }).join('') + '</div></div>';
         }
         if ($('accounts')) $('accounts').innerHTML = acc; else $('channels').insertAdjacentHTML('afterend', '<div id="accounts">' + acc + '</div>');
