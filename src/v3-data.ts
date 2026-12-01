@@ -812,7 +812,7 @@ export function portfolioOf(month: MonthWin, clients: ClientMonth[], s: V3Settin
     month, clients,
     totals: {
       posts, postsTarget, postsPct: pctOf(posts, postsTarget), engagement: P.reduce((a, c) => a + c.promote!.engagement, 0),
-      sent, accepted, rate, ratePct: pctOf(rate, s.acceptTarget), opportunities: N.reduce((a, c) => a + c.promote!.engagement, 0),
+      sent, accepted, rate, ratePct: pctOf(rate, s.acceptTarget), opportunities: N.reduce((a, c) => a + c.network!.opportunities, 0),
       newLeads, leadsTarget, leadsPct: pctOf(newLeads, leadsTarget), meetings: E.reduce((a, c) => a + c.engage!.meetings, 0),
       score: scores.length ? Math.round(scores.reduce((a, b) => a + b, 0) / scores.length) : null,
     },
