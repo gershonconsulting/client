@@ -15,6 +15,7 @@ export interface RegistryEntry {
   name: string
   keys: string[]          // company keys in this app (COMPANIES / KV company:<key>)
   socialId: string | null // social.gershon.ai Client.id
+  socialExtra?: string[]  // more social.gershon.ai clients for the same company (e.g. a showcase page); Promote adds them up
   promote?: boolean       // false = social content creation is not part of the project
   campaigns?: string[]    // LinkedIn campaigns (Straight-in) run under this one client number
   accountKeys?: Record<string, string> // company key → LinkedIn account name (when each account has its own Streak pipeline)
@@ -41,7 +42,7 @@ export const CLIENT_REGISTRY: RegistryEntry[] = [
   { no: 246, name: 'Enzymicals AG',          reportTo: 'david.liese@enzymicals.com', keys: ['enzymicals-ag'],          socialId: 'cmrumcbd6000011b111l8s53r', services: ALL, linalysis: ['david.liese12@gmail.com'] },
   { no: 247, name: 'Flying Secoya',          reportTo: 'charles@flyingsecoya.io', keys: ['flying-secoya'],          socialId: 'cmrnknd4e0000q7qo69o3193g', services: ALL },
   { no: 248, name: 'Meteor Biotech',         reportTo: 'amos.lee@meteorbiotech.com', keys: ['meteor-biotech'],         socialId: 'cmrnkoevh0005q7qosaedk2ox', services: ALL, linalysis: ['amoslee89@gmail.com'] },
-  { no: 250, name: 'Amphasys',               reportTo: 'markus.bernasconi@amphasys.com', keys: ['amphasys'],               socialId: 'cmv6rya4i0001nh4l1a92cf48', services: ALL, pipeline: 'agxzfm1haWxmb29nYWVyPAsSDE9yZ2FuaXphdGlvbiIVZ2Vyc2hvbmNvbnN1bHRpbmcuY29tDAsSCFdvcmtmbG93GICAldSgjJUIDA', linalysis: ['markus.bernasconi@amphasys.com'] },
+  { no: 250, name: 'Amphasys',               reportTo: 'markus.bernasconi@amphasys.com', keys: ['amphasys'],               socialId: 'cmv6rya4i0001nh4l1a92cf48', socialExtra: ['cmwjfoooj0001y1s5k9gimhjd'], services: ALL, pipeline: 'agxzfm1haWxmb29nYWVyPAsSDE9yZ2FuaXphdGlvbiIVZ2Vyc2hvbmNvbnN1bHRpbmcuY29tDAsSCFdvcmtmbG93GICAldSgjJUIDA', linalysis: ['markus.bernasconi@amphasys.com'] },
 ]
 
 // Lost clients (Oct 2026): data kept, never shown — Manoeuvre Group, Urban Factory, APM Music.
@@ -364,13 +365,35 @@ async function socialJson(deps: Deps, path: string): Promise<any> {
   } catch { return null }
 }
 
+// Promote across every social.gershon.ai client of the company (main page + e.g. #250 Amphasys Bioprocessing showcase): figures are added up.
 async function collectPromote(deps: Deps, entry: RegistryEntry, win: MonthWin, prev: MonthWin, s: V3Settings, why: { v: string } = { v: '' }) {
   if (!entry.socialId || !servicesFor(entry, s).promote) return null
+  const ids = [entry.socialId, ...(entry.socialExtra || [])]
+  if (ids.length === 1) return collectPromoteOne(deps, entry, entry.socialId, win, prev, s, why)
+  const whys = ids.map(() => ({ v: '' }))
+  const parts = (await Promise.all(ids.map((id, i) => collectPromoteOne(deps, entry, id, win, prev, s, whys[i])))).filter(Boolean) as NonNullable<Awaited<ReturnType<typeof collectPromoteOne>>>[]
+  if (!parts.length) { why.v = whys[0].v; return null }
+  if (parts.length === 1) return parts[0]
+  const add = (k: 'posts' | 'prevPosts' | 'likes' | 'comments' | 'shares' | 'engagement' | 'followers' | 'followersGrowth') => parts.reduce((a, p) => a + (p[k] || 0), 0)
+  const t = promoteTargetFor(s, entry.no, win)
+  const posts = add('posts')
+  const daily = parts[0].daily.map((d, i) => ({ date: d.date, posts: parts.reduce((a, p) => a + (p.daily[i]?.posts || 0), 0) }))
+  const tops = parts.map(p => p.topPost).filter(Boolean) as any[]
+  tops.sort((a, b) => (b.engagement || 0) - (a.engagement || 0))
+  return {
+    posts, prevPosts: add('prevPosts'), target: t.target, pct: pctOf(posts, t.target),
+    perDay: win.workingDays ? r1(posts / win.workingDays) : 0, targetLabel: t.label,
+    likes: add('likes'), comments: add('comments'), shares: add('shares'), engagement: add('engagement'),
+    followers: add('followers'), followersGrowth: add('followersGrowth'),
+    platforms: [...new Set(parts.flatMap(p => p.platforms))], daily, topPost: tops[0] || null,
+  }
+}
+
+async function collectPromoteOne(deps: Deps, entry: RegistryEntry, id: string, win: MonthWin, prev: MonthWin, s: V3Settings, why: { v: string } = { v: '' }) {
   const today = todayNY()
   const sinceStart = dDiff(win.start, today) + 1
   const sincePrev = Math.min(365, dDiff(prev.start, today) + 1)
   const afterEnd = win.isCurrent ? 0 : dDiff(dPlus(win.monthEnd, 1), today) + 1
-  const id = entry.socialId
   const [all, fromStart, fromAfter, foll] = await Promise.all([
     socialJson(deps, `/api/analytics/summary?clientId=${id}&days=${sincePrev}`),
     socialJson(deps, `/api/analytics/summary?clientId=${id}&days=${Math.min(365, sinceStart)}`),
