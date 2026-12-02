@@ -7,7 +7,8 @@
         "build": "vite build",
         "start": "wrangler pages dev dist",
         "deploy": "npm run build && wrangler pages deploy dist",
-        "clean-port": "fuser -k 3000/tcp 2>/dev/null || true"
+        "clean-port": "fuser -k 3000/tcp 2>/dev/null || true",
+        "test": "node tests/ga-subject.test.mjs"
     },
     "dependencies": {
         "hono": "^4.11.3"
