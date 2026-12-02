@@ -71,6 +71,16 @@ export function normalizeClientSubject(subject: string, html = ''): { subject: s
   const dg = s.match(/^GC Data gaps — (.+?) — (\d+) items? before the reports go out$/)
   if (dg) return { subject: gaSubject(CLIENT_TOOL, 'All clients', `${dg[1]} data gaps`, [Number(dg[2]) ? `⚠ ${dg[2]} item${dg[2] === '1' ? '' : 's'} before the reports go out` : 'all data in']), footer }
 
-  // Anything else (e.g. login / invite e-mails in src/users.ts): left exactly as it was.
+  // Anything else: left exactly as it was (login / invite e-mails in src/users.ts use loginEmailSubject / inviteEmailSubject below).
   return { subject: clean(subject), footer: null }
+}
+
+/** Login / password e-mail (src/users.ts). Users are the Gershon team, so CLIENT = "Gershon Consulting"; the person goes in Major elements. */
+export function loginEmailSubject(name: string, hasPassword: boolean): string {
+  return gaSubject(CLIENT_TOOL, 'Gershon Consulting', hasPassword ? 'Password reset' : 'Your login is ready', [name])
+}
+
+/** Invite e-mail (src/users.ts, POST /api/users/invite). */
+export function inviteEmailSubject(name: string): string {
+  return gaSubject(CLIENT_TOOL, 'Gershon Consulting', 'Your access to client results', [name])
 }

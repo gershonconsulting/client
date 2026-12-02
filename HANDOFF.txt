@@ -2,6 +2,12 @@ HANDOFF — gershonconsulting/client (client.gershon.ai / client.gershoncrm.com)
 Updated 2026-10-15 by Claude (2026-10-22 nightly section added). Read the master handoff: gershonconsulting/memory -> HANDOFF.txt
 Rules: Olivier never runs commands/uploads. Executors: Ariel (code/repo), Charles (dashboards).
 
+2026-12-02 nightly (2) — login / invite subjects (branch nightly/2026-12-02-subject-leftovers, CI bumps to v1.4.49)
+  ✅ src/users.ts password e-mail -> "Client by Gershon.AI - Gershon Consulting - Your login is ready - <Name>"
+     (reset: "... - Password reset - <Name>"); invite -> "... - Gershon Consulting - Your access to client results - <Name>".
+     Users are the Gershon team (roles admin/team), so CLIENT = Gershon Consulting and the person is a Major element.
+     Helpers loginEmailSubject / inviteEmailSubject in src/ga-subject.ts. npm test 22/22; vite build passes.
+
 2026-12-02 nightly — Gershon.AI email subject standard (branch nightly/2026-12-02-subject-standard, CI bumps to v1.4.48)
   ✅ Every report e-mail subject = "Client by Gershon.AI - CLIENT - What - el1 · el2" (helper src/ga-subject.ts,
      spec docs/EMAIL_SUBJECT_STANDARD.md). Applied in the Resend fetch wrapper (src/report-email.ts standardizeSubject),

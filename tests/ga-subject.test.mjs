@@ -56,4 +56,8 @@ eq(G.normalizeClientSubject('Gershon × Straight-in — November 2026: leads 64%
   'Client by Gershon.AI - Straight-in - November 2026 results - leads 64% of goal · acceptance 18.5% (goal 20%)')
 eq(G.normalizeClientSubject('GC Data gaps — November 2026 — 7 items before the reports go out').subject, 'Client by Gershon.AI - All clients - November 2026 data gaps - ⚠ 7 items before the reports go out')
 eq(G.normalizeClientSubject('GC Data gaps — November 2026 — 0 items before the reports go out').subject, 'Client by Gershon.AI - All clients - November 2026 data gaps - all data in')
+// src/users.ts login / invite e-mails (v1.4.49)
+eq(G.loginEmailSubject('Aina Rama', false), 'Client by Gershon.AI - Gershon Consulting - Your login is ready - Aina Rama')
+eq(G.loginEmailSubject('Aina Rama', true), 'Client by Gershon.AI - Gershon Consulting - Password reset - Aina Rama')
+eq(G.inviteEmailSubject('Juliana Ravao'), 'Client by Gershon.AI - Gershon Consulting - Your access to client results - Juliana Ravao')
 console.log(`ok: ga subject ${n}/${n}`)
