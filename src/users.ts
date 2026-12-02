@@ -13,6 +13,7 @@
 // The existing e-mail/password login keeps working as a fallback.
 // ─────────────────────────────────────────────────────────────────────────────
 import type { Hono } from 'hono'
+import { inviteEmailSubject, loginEmailSubject } from './ga-subject'
 
 export interface AppUser {
   id: string
@@ -141,7 +142,7 @@ async function sendPasswordEmail(deps: UsersDeps, c: any, m: AppUser): Promise<{
   if (!c.env.RESEND_API_KEY) return { ok: false, error: 'E-mail is not configured', url }
   const r = await fetch('https://api.resend.com/emails', {
     method: 'POST', headers: { Authorization: `Bearer ${c.env.RESEND_API_KEY}`, 'Content-Type': 'application/json' },
-    body: JSON.stringify({ from: 'Gershon Consulting <reports@gershon.ai>', to: [m.email], reply_to: 'olivier@gershonconsulting.com', subject: m.passwordHash ? 'Reset your Gershon client results password' : 'Your login to Gershon client results', html: passwordEmailHtml(m.name, m.email, url, !!m.passwordHash) }),
+    body: JSON.stringify({ from: 'Gershon Consulting <reports@gershon.ai>', to: [m.email], reply_to: 'olivier@gershonconsulting.com', subject: loginEmailSubject(m.name, !!m.passwordHash), html: passwordEmailHtml(m.name, m.email, url, !!m.passwordHash) }),
   })
   return r.ok ? { ok: true, url } : { ok: false, error: 'E-mail failed: ' + (await r.text()).slice(0, 200), url }
 }
@@ -583,7 +584,7 @@ export function registerUsers(app: Hono<any>, deps: UsersDeps, shell: (body: str
       if (!c.env.RESEND_API_KEY) return c.json({ error: 'E-mail is not configured — copy the link instead' }, 500)
       const r = await fetch('https://api.resend.com/emails', {
         method: 'POST', headers: { Authorization: `Bearer ${c.env.RESEND_API_KEY}`, 'Content-Type': 'application/json' },
-        body: JSON.stringify({ from: 'Gershon Consulting <reports@gershon.ai>', to: [m.email], reply_to: 'olivier@gershonconsulting.com', subject: 'Your access to Gershon client results', html: inviteEmailHtml(m.name, url) }),
+        body: JSON.stringify({ from: 'Gershon Consulting <reports@gershon.ai>', to: [m.email], reply_to: 'olivier@gershonconsulting.com', subject: inviteEmailSubject(m.name), html: inviteEmailHtml(m.name, url) }),
       })
       if (!r.ok) return c.json({ error: 'E-mail failed: ' + (await r.text()).slice(0, 200) }, 502)
     }
