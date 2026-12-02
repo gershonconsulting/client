@@ -34,6 +34,8 @@
 //   handlers in src/index.tsx, then delete installReportEmailStyle().
 // ─────────────────────────────────────────────────────────────────────────────
 
+import { normalizeClientSubject, withSubjectFooter } from './ga-subject'
+
 export const REPORT_FROM_NAME = 'GC Client Report'
 const LEGACY_V3_NAME = 'GC Client Reports <'
 const INK = '#12211d'
@@ -129,6 +131,20 @@ export function restylePayload(payload: any, asOf: Date = new Date()): any {
  * Wrap fetch once per isolate. Only the legacy portfolio report request to
  * Resend is touched; everything else passes straight through.
  */
+/**
+ * v1.4.48 (2026-12-02) — Gershon.AI subject standard on the subjects built in files
+ * too big to edit through the GitHub API (src/index.tsx weekly/monthly report,
+ * src/v3-reports.ts monthly reports, src/v3.ts "[Review copy …]" prefix) and on src/next-due.ts "[07]": the subject is
+ * rewritten and any dropped prefix becomes a footer line. Unknown subjects pass unchanged.
+ */
+export function standardizeSubject(payload: any): any {
+  if (!payload || typeof payload.subject !== 'string') return payload
+  const { subject, footer } = normalizeClientSubject(payload.subject, typeof payload.html === 'string' ? payload.html : '')
+  if (subject === payload.subject && !footer) return payload
+  const html = footer && typeof payload.html === 'string' ? withSubjectFooter(payload.html, footer) : payload.html
+  return { ...payload, subject, html }
+}
+
 export function installReportEmailStyle(): void {
   const g = globalThis as any
   if (g.__gcReportEmailStyle || typeof g.fetch !== 'function') return
@@ -138,18 +154,17 @@ export function installReportEmailStyle(): void {
     try {
       const url = typeof input === 'string' ? input : (input && input.url) || ''
       if (url === 'https://api.resend.com/emails' && init && typeof init.body === 'string') {
-        if (init.body.includes(MARKER)) {
-          const payload = JSON.parse(init.body)
-          if (isLegacyPortfolioReport(payload)) {
-            init = { ...init, body: JSON.stringify(restylePayload(payload)) }
-          }
-        } else if (init.body.includes(LEGACY_V3_NAME)) {
+        let payload = JSON.parse(init.body)
+        const before = init.body
+        if (init.body.includes(MARKER) && isLegacyPortfolioReport(payload)) {
+          payload = restylePayload(payload)
+        } else if (typeof payload.from === 'string' && payload.from.startsWith(LEGACY_V3_NAME)) {
           // v3 monthly internal report (src/v3.ts sendReport/sendPlain): "GC Client Reports" → "GC Client Report".
-          const payload = JSON.parse(init.body)
-          if (typeof payload.from === 'string' && payload.from.startsWith(LEGACY_V3_NAME)) {
-            init = { ...init, body: JSON.stringify({ ...payload, from: REPORT_FROM_NAME + payload.from.slice(LEGACY_V3_NAME.length - 2) }) }
-          }
+          payload = { ...payload, from: REPORT_FROM_NAME + payload.from.slice(LEGACY_V3_NAME.length - 2) }
         }
+        payload = standardizeSubject(payload)
+        const body = JSON.stringify(payload)
+        if (body !== before) init = { ...init, body }
       }
     } catch {
       /* never block a send because of styling */

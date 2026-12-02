@@ -2,6 +2,25 @@ HANDOFF — gershonconsulting/client (client.gershon.ai / client.gershoncrm.com)
 Updated 2026-10-15 by Claude (2026-10-22 nightly section added). Read the master handoff: gershonconsulting/memory -> HANDOFF.txt
 Rules: Olivier never runs commands/uploads. Executors: Ariel (code/repo), Charles (dashboards).
 
+2026-12-02 nightly — Gershon.AI email subject standard (branch nightly/2026-12-02-subject-standard, CI bumps to v1.4.48)
+  ✅ Every report e-mail subject = "Client by Gershon.AI - CLIENT - What - el1 · el2" (helper src/ga-subject.ts,
+     spec docs/EMAIL_SUBJECT_STANDARD.md). Applied in the Resend fetch wrapper (src/report-email.ts standardizeSubject),
+     because the files that build the subjects are too big to re-upload through the GitHub API:
+     - client results (src/v3-reports.ts:295) "VALOS — your November 2026 results with Gershon"
+       -> "Client by Gershon.AI - VALOS - November 2026 results - 12 posts · 40 new connections · 3 new leads"
+     - internal review (v3-reports.ts:111) -> "… - All clients - November 2026 monthly review - (⚠ if <40%) NN% of plan"
+     - Straight-in (v3-reports.ts:196) -> "… - Straight-in - November 2026 results - leads x% of goal · acceptance y% (goal z%)"
+     - data gaps (v3-reports.ts:334) -> "… - All clients - November 2026 data gaps - ⚠ N items before the reports go out"
+     - weekly/monthly portfolio report (src/index.tsx:3121/3151) -> "… - All clients - Weekly report week of … - ⚠ 64% of target · 12 new leads"
+     - [07] next due (src/next-due.ts:319) -> "… - Gershon Consulting - Pipeline next due dates <date>" + footer "Task #07"
+     - "[Review copy …] " prefix (src/v3.ts:425/452) -> footer line in the e-mail.
+     Unknown subjects (login / invite / password mails in src/users.ts) pass unchanged.
+  ✅ Tests: npm test (tests/ga-subject.test.mjs, 19 checks incl. the real clientModel + reportHtml); npm run build passes.
+  ❌ Proper fix later (git access): build the subjects at the source (lines above) with gaSubject(), make
+     v3.ts subjectPrefix a footer, then drop the subject part of standardizeSubject(). Until then the in-app
+     previews / API JSON still show the old m.subject text (only what is sent changes).
+  ❌ src/users.ts login / invite / password e-mails keep their plain subjects (user's company unknown there).
+
 2026-11-06 nightly: page title → Client by Gershon.AI ✅ ready to test on preview (PR #8)
 2026-11-07 nightly — weekly report e-mail as "GC Client Report", house style (branch nightly/2026-11-07-client-report-email,
   PR replaces #4, rebuilt on current main).
