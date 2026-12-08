@@ -20,6 +20,10 @@ const eq = (a, b) => { assert.equal(a, b); n++ }
 eq(G.gaSubject('Client', 'VALOS', 'November 2026 results', ['12 posts', '40 new connections']), 'Client by Gershon.AI - VALOS - November 2026 results - 12 posts · 40 new connections')
 eq(G.gaSubject('Client', '', 'X', [null, '', false]), 'Client by Gershon.AI - Gershon Consulting - X')
 
+eq(G.normalizeClientSubject('Client reports November 2026: 6 sent, 4 held back').subject, 'Client by Gershon.AI - All clients - Monthly client reports November 2026 - 6 sent · ⚠ 4 held back')
+eq(G.normalizeClientSubject('Client reports November 2026: 10 sent, 0 held back').subject, 'Client by Gershon.AI - All clients - Monthly client reports November 2026 - 10 sent')
+eq(G.normalizeClientSubject('Validate the November client reports by Friday').subject, 'Validate the November client reports by Friday')
+
 // src/index.tsx weekly / monthly portfolio reports
 eq(G.normalizeClientSubject('🔴 Weekly Report — 64% of target · 12 new leads — Week of Nov 24 — Dec 1, 2026').subject,
   'Client by Gershon.AI - All clients - Weekly report week of Nov 24 — Dec 1, 2026 - ⚠ 64% of target · 12 new leads')

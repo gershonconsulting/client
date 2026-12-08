@@ -71,6 +71,10 @@ export function normalizeClientSubject(subject: string, html = ''): { subject: s
   const dg = s.match(/^GC Data gaps — (.+?) — (\d+) items? before the reports go out$/)
   if (dg) return { subject: gaSubject(CLIENT_TOOL, 'All clients', `${dg[1]} data gaps`, [Number(dg[2]) ? `⚠ ${dg[2]} item${dg[2] === '1' ? '' : 's'} before the reports go out` : 'all data in']), footer }
 
+  // src/v3.ts Friday summary (internal: report@, Aina, Olivier): "Client reports November 2026: 6 sent, 4 held back"
+  const ds = s.match(/^Client reports (.+?): (\d+) sent, (\d+) held back$/)
+  if (ds) return { subject: gaSubject(CLIENT_TOOL, 'All clients', `Monthly client reports ${ds[1]}`, [`${ds[2]} sent`, Number(ds[3]) > 0 && `⚠ ${ds[3]} held back`]), footer }
+
   // Anything else: left exactly as it was (login / invite e-mails in src/users.ts use loginEmailSubject / inviteEmailSubject below).
   return { subject: clean(subject), footer: null }
 }
