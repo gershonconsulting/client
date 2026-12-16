@@ -47,7 +47,7 @@ export function shell(opts: { title: string; active: string; h1: string; right?:
 <meta name="robots" content="noindex,nofollow"><title>${esc(opts.title)} · client.gershonCRM</title>
 <link rel="icon" type="image/svg+xml" href="/static/clients-icon.svg"><link rel="apple-touch-icon" href="/static/clients-icon.svg">
 <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" rel="stylesheet">
-<link rel="stylesheet" href="/static/gershon.css?v=5">
+<link rel="stylesheet" href="/static/gershon.css?v=6">
 <link rel="stylesheet" href="${UNIFIED_THEME_HREF}"></head>
 <body${data}><div class="app">
 <aside class="sidebar" id="sidebar">
@@ -65,7 +65,7 @@ export function shell(opts: { title: string; active: string; h1: string; right?:
 </main></div>
 <div id="toast"></div>
 ${opts.data && opts.data.page === 'client' ? '<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script><script src="/static/campaign.js?v=2" defer></script>' : ''}
-<script src="/static/v3.js?v=10"></script></body></html>`
+<script src="/static/v3.js?v=11"></script></body></html>`
 }
 
 function monthSeg(): string {
@@ -508,7 +508,7 @@ export function registerV3(app: Hono<any>, deps: Deps) {
   function approvePage(month: string, who: ApproverId, rows: DeliveryRow[], s: V3Settings, msg = ''): string {
     const dw = deliveryWindow(month), locked = Date.now() > dw.deadline.getTime(), label = monthWin(month).label
     const name = APPROVERS.find(a => a.id === who)!.label
-    return `<!DOCTYPE html><html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow"><title>Validate client reports · ${esc(label)}</title><link rel="icon" type="image/svg+xml" href="/static/clients-icon.svg"><link rel="stylesheet" href="/static/gershon.css?v=5"><link rel="stylesheet" href="${UNIFIED_THEME_HREF}"></head>
+    return `<!DOCTYPE html><html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow"><title>Validate client reports · ${esc(label)}</title><link rel="icon" type="image/svg+xml" href="/static/clients-icon.svg"><link rel="stylesheet" href="/static/gershon.css?v=6"><link rel="stylesheet" href="${UNIFIED_THEME_HREF}"></head>
 <body style="background:#f6f6f7"><div style="max-width:1100px;margin:0 auto;padding:24px 16px;font-family:system-ui,-apple-system,Segoe UI,sans-serif">
 <div style="font-weight:900;color:#FE1B04;letter-spacing:.04em">GERSHON · CLIENT REPORTS</div>
 <h1 style="margin:6px 0 4px">Hi ${esc(name)} — validate the ${esc(label)} client reports</h1>
