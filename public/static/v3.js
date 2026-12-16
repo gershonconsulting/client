@@ -7,6 +7,8 @@
   var band = function (p) { return p == null ? 'none' : p >= 80 ? 'good' : p >= 40 ? 'warn' : 'crit'; };
   // Acceptance below the target is a missed goal: never show it green (cap the band below 'good').
   var nb = function (p) { return p == null ? p : p >= 100 ? p : Math.min(p, 79); };
+  // Dashboard frame colour = same band as the pill/bar: green OK, orange almost OK, red not good
+  var fr = function (p) { return ' f-' + band(p); };
   var bar = function (p) { var b = band(p); return '<div class="bar ' + b + '"><span style="width:' + (p == null ? 0 : Math.max(3, Math.min(100, p))) + '%"></span></div>'; };
   function toast(t) { var el = $('toast'); if (!el) return; el.textContent = t; el.classList.add('show'); setTimeout(function () { el.classList.remove('show'); }, 3500); }
   function ym(d) { return d.toISOString().slice(0, 7); }
@@ -31,30 +33,30 @@
   var accLine = function (cm) { return (cm.campaigns || []).length > 1 ? '<div class="muted" style="font-size:11px;font-weight:400">' + cm.campaigns.length + ' accounts: ' + esc(cm.campaigns.join(' + ')) + '</div>' : ''; };
   function chanP(cm) {
     if (cm.promoteInPlan === false) return '<div class="chan"><div class="v muted">Not in plan</div><div class="s">No social content for this client</div></div>';
-    if (!cm.promote) return '<div class="chan"><div class="v muted">No social account</div><div class="s">Not collecting in social.gershon.ai</div>' + bar(null) + '</div>';
+    if (!cm.promote) return '<div class="chan f-crit"><div class="v muted">No social account</div><div class="s">Not collecting in social.gershon.ai</div>' + bar(null) + '</div>';
     var p = cm.promote;
-    return '<div class="chan"><div class="v">' + fmt(p.posts) + ' of ' + fmt(p.target) + ' posts <span class="pill ' + band(p.pct) + '">' + p.pct + '%</span></div>' + bar(p.pct) + '<div class="s">' + p.perDay + ' / working day · ' + fmt(p.engagement) + ' engagements</div></div>';
+    return '<div class="chan' + fr(p.pct) + '"><div class="v">' + fmt(p.posts) + ' of ' + fmt(p.target) + ' posts <span class="pill ' + band(p.pct) + '">' + p.pct + '%</span></div>' + bar(p.pct) + '<div class="s">' + p.perDay + ' / working day · ' + fmt(p.engagement) + ' engagements</div></div>';
   }
   function chanN(cm, s) {
     if (!on(cm, 'network')) return offCell('No LinkedIn campaign for this client');
-    if (!cm.network) return '<div class="chan"><div class="v muted">No campaign report</div><div class="s">Paste the Straight-in link</div>' + bar(null) + '</div>';
+    if (!cm.network) return '<div class="chan f-crit"><div class="v muted">No campaign report</div><div class="s">Paste the Straight-in link</div>' + bar(null) + '</div>';
     var n = cm.network;
     if (n.pending) return '<div class="chan"><div class="v muted">Awaiting report</div><div class="s">No Straight-in week covers this month yet</div>' + bar(null) + '</div>';
-    return '<div class="chan"><div class="v">' + n.rate + '% accepted <span class="pill ' + band(nb(n.pct)) + '">' + n.pct + '%</span></div>' + bar(nb(n.pct)) + '<div class="s">' + fmt(n.accepted) + ' of ' + fmt(n.sent) + ' invites · ' + fmt(n.opportunities) + ' opps</div></div>';
+    return '<div class="chan' + fr(nb(n.pct)) + '"><div class="v">' + n.rate + '% accepted <span class="pill ' + band(nb(n.pct)) + '">' + n.pct + '%</span></div>' + bar(nb(n.pct)) + '<div class="s">' + fmt(n.accepted) + ' of ' + fmt(n.sent) + ' invites · ' + fmt(n.opportunities) + ' opps</div></div>';
   }
   function chanE(cm, s) {
     if (!on(cm, 'engage')) return offCell('No lead pipeline for this client');
-    if (!cm.engage) return '<div class="chan"><div class="v muted">No pipeline</div><div class="s">Streak not configured</div>' + bar(null) + '</div>';
+    if (!cm.engage) return '<div class="chan f-crit"><div class="v muted">No pipeline</div><div class="s">Streak not configured</div>' + bar(null) + '</div>';
     var e = cm.engage;
-    return '<div class="chan"><div class="v">' + fmt(e.newLeads) + ' new leads <span class="pill ' + band(e.pct) + '">' + e.pct + '%</span></div>' + bar(e.pct) + '<div class="s">goal ' + e.target + '/month · ' + fmt(e.meetings) + ' meetings · ' + fmt(e.activeLeads) + ' active</div></div>';
+    return '<div class="chan' + fr(e.pct) + '"><div class="v">' + fmt(e.newLeads) + ' new leads <span class="pill ' + band(e.pct) + '">' + e.pct + '%</span></div>' + bar(e.pct) + '<div class="s">goal ' + e.target + '/month · ' + fmt(e.meetings) + ' meetings · ' + fmt(e.activeLeads) + ' active</div></div>';
   }
   // One line per LinkedIn account for multi-account clients (Finance Montreal: Steve + Noza, Altavia: Anne + Alexandre)
   function accRow(r, cm, a, s) {
     var an = a.network, ae = a.engage, np = an ? Math.round(an.rate / s.acceptTarget * 100) : null;
     var pAcc = (cm.accounts || []).filter(function (x) { return x.promote !== false; }).length;
     var cP = cm.promoteInPlan === false || a.promote === false ? offCell('No social content for this account') : pAcc === 1 ? chanP(cm) : '<div class="chan"><div class="v muted">Client level</div><div class="s">See total line</div></div>';
-    var cN = !on(cm, 'network') ? offCell('No LinkedIn campaign for this client') : an ? '<div class="chan"><div class="v">' + an.rate + '% accepted <span class="pill ' + band(nb(np)) + '">' + np + '%</span></div>' + bar(nb(np)) + '<div class="s">' + fmt(an.accepted) + ' of ' + fmt(an.sent) + ' invites · ' + fmt(an.opportunities) + ' opps</div></div>' : '<div class="chan"><div class="v muted">No campaign report</div><div class="s">Link a Straight-in report for ' + esc(a.name) + '</div>' + bar(null) + '</div>';
-    var cE = !on(cm, 'engage') ? offCell('No lead pipeline for this client') : ae ? '<div class="chan"><div class="v">' + fmt(ae.newLeads) + ' new leads <span class="pill ' + band(ae.pct) + '">' + ae.pct + '%</span></div>' + bar(ae.pct) + '<div class="s">goal ' + ae.target + '/month · ' + fmt(ae.meetings) + ' meetings · ' + fmt(ae.activeLeads) + ' active</div></div>' : '<div class="chan"><div class="v muted">Shared pipeline</div><div class="s">Leads counted on the total line</div></div>';
+    var cN = !on(cm, 'network') ? offCell('No LinkedIn campaign for this client') : an ? '<div class="chan' + fr(nb(np)) + '"><div class="v">' + an.rate + '% accepted <span class="pill ' + band(nb(np)) + '">' + np + '%</span></div>' + bar(nb(np)) + '<div class="s">' + fmt(an.accepted) + ' of ' + fmt(an.sent) + ' invites · ' + fmt(an.opportunities) + ' opps</div></div>' : '<div class="chan"><div class="v muted">No campaign report</div><div class="s">Link a Straight-in report for ' + esc(a.name) + '</div>' + bar(null) + '</div>';
+    var cE = !on(cm, 'engage') ? offCell('No lead pipeline for this client') : ae ? '<div class="chan' + fr(ae.pct) + '"><div class="v">' + fmt(ae.newLeads) + ' new leads <span class="pill ' + band(ae.pct) + '">' + ae.pct + '%</span></div>' + bar(ae.pct) + '<div class="s">goal ' + ae.target + '/month · ' + fmt(ae.meetings) + ' meetings · ' + fmt(ae.activeLeads) + ' active</div></div>' : '<div class="chan"><div class="v muted">Shared pipeline</div><div class="s">Leads counted on the total line</div></div>';
     var parts = [pAcc === 1 && a.promote !== false && cm.promote ? cm.promote.pct : null, an ? np : null, ae ? ae.pct : null].filter(function (v) { return v != null; });
     var sc = parts.length ? Math.round(parts.map(function (p) { return Math.min(100, p); }).reduce(function (x, y) { return x + y; }, 0) / parts.length) : null;
     return '<tr class="row acc-row" data-acc="' + r.no + '" onclick="location.href=\'/client/' + r.no + '\'" style="background:var(--surface-2,#fafafa)"><td style="padding-left:28px"><span class="cno">' + r.no + '</span> <b>' + esc(r.name) + ' · ' + esc(a.name) + '</b><div class="muted" style="font-size:11px;font-weight:400">LinkedIn account</div></td><td>' + cP + '</td><td>' + cN + '</td><td>' + cE + '</td><td class="hide-sm" style="text-align:center">' + scoreBadge(sc) + '</td></tr>';
@@ -109,7 +111,7 @@
       var pp = pt ? Math.round(posts / pt * 100) : 0, np = Math.round(rate / s.acceptTarget * 100), ep = month.isCurrent ? Math.round(leads / (lt * month.days / new Date(+month.key.slice(0, 4), +month.key.slice(5, 7), 0).getDate()) * 100) : (lt ? Math.round(leads / lt * 100) : 0);
       var scores = list.map(score).filter(function (v) { return v != null; });
       var sc = scores.length ? Math.round(scores.reduce(function (a, b) { return a + b; }, 0) / scores.length) : null;
-      var kpi = function (label, val, sub, p) { return '<div class="kpi"><div class="kpi-label">' + label + '</div><div class="kpi-value" style="color:' + ({ good: 'var(--success)', warn: 'var(--warn)', crit: 'var(--brand)', none: 'var(--text)' })[band(p)] + '">' + val + '</div><div class="kpi-sub">' + sub + '</div>' + (p != null ? '<div style="margin-top:8px">' + bar(p) + '</div>' : '') + '</div>'; };
+      var kpi = function (label, val, sub, p) { return '<div class="kpi' + (p != null ? fr(p) : '') + '"><div class="kpi-label">' + label + '</div><div class="kpi-value" style="color:' + ({ good: 'var(--success)', warn: 'var(--warn)', crit: 'var(--brand)', none: 'var(--text)' })[band(p)] + '">' + val + '</div><div class="kpi-sub">' + sub + '</div>' + (p != null ? '<div style="margin-top:8px">' + bar(p) + '</div>' : '') + '</div>'; };
       $('kpis').innerHTML =
         kpi('Promote · posts', fmt(posts) + ' <span style="font-size:15px;color:var(--text-muted)">/ ' + fmt(pt) + '</span>', pp + '% of target · ' + P.length + ' clients posting', pp) +
         kpi('Network · acceptance', rate + '%', fmt(acc) + ' of ' + fmt(sent) + ' invites · target ' + s.acceptTarget + '%', nb(np)) +

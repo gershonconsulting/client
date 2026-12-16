@@ -188,3 +188,10 @@ body > .login-wrap { background: linear-gradient(180deg, #ffffff 0%, #fafafa 55%
 .login-wrap .login .card { border-radius: 12px; box-shadow: 0 18px 50px rgba(29,29,31,.08) }
 .login-wrap .login input:focus { border-color: #FE1B04; box-shadow: 0 0 0 3px rgba(254,27,4,.15) }
 .login-wrap .login .btn.primary:focus-visible, .login-wrap .login .li-btn:focus-visible { outline: none; box-shadow: 0 0 0 3px rgba(254,27,4,.25) }
+
+/* Dashboard status frames (2026-12-16): green = OK, orange = almost OK, red = not good. Same bands as the pills/bars. */
+body[data-page="dashboard"] .chan { padding: 8px 10px; border: 2px solid transparent; border-radius: 10px; }
+body[data-page="dashboard"] .chan.f-good, body[data-page="dashboard"] .kpi.f-good { border: 2px solid var(--success); }
+body[data-page="dashboard"] .chan.f-warn, body[data-page="dashboard"] .kpi.f-warn { border: 2px solid #f2a516; }
+body[data-page="dashboard"] .chan.f-crit, body[data-page="dashboard"] .kpi.f-crit { border: 2px solid var(--brand); }
+body[data-page="dashboard"] .kpi { border-width: 2px; }

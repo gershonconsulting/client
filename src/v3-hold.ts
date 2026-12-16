@@ -100,7 +100,7 @@ export function registerHold(app: Hono<any>) {
       row('Straight-in monthly report', 'Provider report sent on the 1st', 'straightin'),
       ...CLIENT_REGISTRY.map(r => row(`#${r.no} ${r.name}`, 'Client monthly report — first-Friday delivery', String(r.no))),
     ].join('')
-    return `<!DOCTYPE html><html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow"><title>Block automatic sending · Gershon</title><link rel="icon" type="image/svg+xml" href="/static/clients-icon.svg"><link rel="stylesheet" href="/static/gershon.css?v=5"></head>
+    return `<!DOCTYPE html><html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow"><title>Block automatic sending · Gershon</title><link rel="icon" type="image/svg+xml" href="/static/clients-icon.svg"><link rel="stylesheet" href="/static/gershon.css?v=6"></head>
 <body style="background:#f6f6f7"><div style="max-width:900px;margin:0 auto;padding:24px 16px;font-family:system-ui,-apple-system,Segoe UI,sans-serif">
 <div style="display:flex;justify-content:space-between;align-items:center"><div style="font-weight:900;color:#FE1B04;letter-spacing:.04em">GERSHON · CLIENT REPORTS</div><a href="/delivery" style="color:#FE1B04;font-weight:700">← Client delivery</a></div>
 <h1 style="margin:6px 0 4px">Block automatic sending</h1>

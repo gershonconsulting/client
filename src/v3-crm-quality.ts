@@ -96,7 +96,7 @@ function pageHtml(data: Awaited<ReturnType<typeof crmQuality>>): string {
   const head = used.map(b => `<th style="text-align:right;padding:6px 8px;color:${COLORS[b]}">${b}</th>`).join('')
   const others = data.clients.filter(c => c.otherLabels.length).map(c => `#${c.no} ${esc(c.name)}: ${c.otherLabels.map(esc).join(', ')}`).join(' · ')
   const h = Math.max(260, rows.length * 34 + 70)
-  return `<!DOCTYPE html><html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow"><title>CRM quality — Fit &amp; Interest · Gershon</title><link rel="icon" type="image/svg+xml" href="/static/clients-icon.svg"><link rel="stylesheet" href="/static/gershon.css?v=5">
+  return `<!DOCTYPE html><html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow"><title>CRM quality — Fit &amp; Interest · Gershon</title><link rel="icon" type="image/svg+xml" href="/static/clients-icon.svg"><link rel="stylesheet" href="/static/gershon.css?v=6">
 <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script></head>
 <body style="background:#f6f6f7"><div style="max-width:1200px;margin:0 auto;padding:24px 16px;font-family:system-ui,-apple-system,Segoe UI,sans-serif">
 <div style="display:flex;justify-content:space-between;align-items:center"><div style="font-weight:900;color:#FE1B04;letter-spacing:.04em">GERSHON · CRM QUALITY</div><div><a href="/dashboard" style="color:#FE1B04;font-weight:700">Dashboard</a> · <a href="/gaps" style="color:#FE1B04;font-weight:700">Data gaps</a> · <a href="?fresh=1" style="color:#FE1B04;font-weight:700">Refresh</a></div></div>
