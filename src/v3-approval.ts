@@ -91,12 +91,9 @@ export function isValidated(rec: ApprovalRecord, mode: 'either' | 'both', deadli
 }
 
 // ── Signed approver links (no login needed; HMAC like the client report links) ─
-function secretOf(env: any): string {
-  return env.REPORT_LINK_SECRET || env.SESSION_SECRET || env.ENCRYPTION_KEY || env.AUTH_PASSWORD_HASH || 'gershon-client-report'
-}
 export async function approverSig(env: any, month: string, who: string): Promise<string> {
   const enc = new TextEncoder()
-  const key = await crypto.subtle.importKey('raw', enc.encode(secretOf(env)), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign'])
+  const key = await crypto.subtle.importKey('raw', enc.encode(await linkSecret(env)), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign'])
   const sig = await crypto.subtle.sign('HMAC', key, enc.encode(`approve:${who}:${month}`))
   return Array.from(new Uint8Array(sig)).slice(0, 16).map(b => b.toString(16).padStart(2, '0')).join('')
 }
@@ -114,4 +111,5 @@ export async function verifyApproverSig(env: any, month: string, who: string, si
 
 // Side effect (2026-11-07, replaces PR #4): sender "GC Client Report" + house style for the weekly/monthly
 // report e-mails. See src/report-email.ts.
+import { linkSecret } from './auth-secret'
 import './report-email'

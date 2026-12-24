@@ -3,6 +3,7 @@ import { cors } from 'hono/cors'
 import { serveStatic } from 'hono/cloudflare-workers'
 import { registerV3, shell as v3Shell } from './v3'
 import { registerUsers, linkedInConfigured, passwordLogin } from './users'
+import { sharedPasswordHash, signingSecret } from './auth-secret'
 
 type Bindings = {
   COMPANIES_KV: KVNamespace
@@ -121,11 +122,11 @@ app.post('/api/auth/login', async (c) => {
 
   const logins = allowedLogins(c.env)
   const expectedUser = logins[0]
-  const expectedHash = (c.env.AUTH_PASSWORD_HASH || DEFAULT_AUTH_PASSWORD_HASH).toLowerCase()
+  const expectedHash = await sharedPasswordHash(c.env) // null = no shared password configured
   const providedHash = await sha256Hex(password)
 
   const userOk = logins.includes(email.trim().toLowerCase())
-  let ok = userOk && safeEqual(providedHash, expectedHash)
+  let ok = userOk && !!expectedHash && safeEqual(providedHash, expectedHash)
   let sessionId = expectedUser
   if (!ok) {
     // Personal logins (Olivier, Aina, Juliana…): e-mail + own password — src/users.ts
@@ -206,13 +207,14 @@ const ADMIN_EMAILS = [
 ]
 
 // --- Authentication ---------------------------------------------------------
-// Credentials are configurable via Cloudflare secrets. The plaintext password is
-// NEVER stored here — only a SHA-256 hash, which can be overridden at runtime:
+// Everyone signs in with a personal login (src/users.ts): own password or LinkedIn;
+// "First time, or forgot your password?" on /login e-mails the setup link.
+// One optional shared login exists only when Cloudflare holds its secret — there is
+// no built-in password (src/auth-secret.ts):
 //   wrangler pages secret put AUTH_USER
 //   wrangler pages secret put AUTH_PASSWORD_HASH   (sha256 hex of the password)
 //   wrangler pages secret put SESSION_SECRET       (any long random string)
 const DEFAULT_AUTH_USER = 'admin@gershonconsulting'
-const DEFAULT_AUTH_PASSWORD_HASH = '08a8efbf4b670e4792692a590ef3096e0365b793d9c13cb6f24fcea9c41200f5'
 const SESSION_COOKIE = 'gcrm_session'
 const SESSION_TTL_SECONDS = 60 * 60 * 12 // 12 hours
 
@@ -264,10 +266,6 @@ async function sha256Hex(text: string): Promise<string> {
   return Array.from(new Uint8Array(digest)).map(b => b.toString(16).padStart(2, '0')).join('')
 }
 
-function sessionSecret(env: Bindings): string {
-  return env.SESSION_SECRET || env.ENCRYPTION_KEY || (env.AUTH_PASSWORD_HASH || DEFAULT_AUTH_PASSWORD_HASH)
-}
-
 async function hmacHex(secret: string, payload: string): Promise<string> {
   const enc = new TextEncoder()
   const key = await crypto.subtle.importKey('raw', enc.encode(secret), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign'])
@@ -286,7 +284,7 @@ function safeEqual(a: string, b: string): boolean {
 async function createSessionToken(env: Bindings, user: string): Promise<string> {
   const expires = Date.now() + SESSION_TTL_SECONDS * 1000
   const payload = `${expires}|${user}`
-  const sig = await hmacHex(sessionSecret(env), payload)
+  const sig = await hmacHex(await signingSecret(env), payload)
   return `${btoa(payload).replace(/=+$/, '')}.${sig}`
 }
 
@@ -295,10 +293,10 @@ async function verifySessionToken(env: Bindings, token: string): Promise<string 
     const [encoded, sig] = token.split('.')
     if (!encoded || !sig) return null
     const payload = atob(encoded)
-    const expected = await hmacHex(sessionSecret(env), payload)
+    const expected = await hmacHex(await signingSecret(env), payload)
     if (!safeEqual(sig, expected)) return null
     const [expires, user] = payload.split('|')
-    if (!expires || Number(expires) < Date.now()) return null
+    if (!expires || !(Number(expires) > Date.now())) return null
     return user || null
   } catch {
     return null
@@ -320,7 +318,7 @@ registerUsers(app, {
   sessionUser: async (c: any) => { const t = readCookie(c.req.header('Cookie'), SESSION_COOKIE); return t ? verifySessionToken(c.env, t) : null },
   sessionCookie: SESSION_COOKIE,
   sessionTtl: SESSION_TTL_SECONDS,
-  sign: (env: Bindings, payload: string) => hmacHex(sessionSecret(env), payload),
+  sign: async (env: Bindings, payload: string) => hmacHex(await signingSecret(env), payload),
 }, (body: string) => v3Shell({ title: 'Users', active: 'users', h1: 'Users <span class="muted" style="font-size:13px;font-weight:500">who can sign in with LinkedIn</span>', body }))
 
 function renderHomePage(): string {
