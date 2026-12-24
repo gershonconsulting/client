@@ -9,6 +9,7 @@
 // Charts: Chart.js 4 (CDN). Palette validated with the dataviz validator
 // (light surface): red #FE1B04 · blue #4A7BC0 · gold #B88300 — all checks PASS.
 // ─────────────────────────────────────────────────────────────────────────────
+import { linkSecret } from './auth-secret'
 import type { ClientMonth } from './v3-data'
 import type { MonthPoint } from './history-model'
 import { HISTORY_BENCHMARKS as B } from './history-benchmarks'
@@ -22,12 +23,9 @@ const mLabel = (k: string) => `${MONTHS[Number(k.slice(5, 7)) - 1]} ${k.slice(2,
 const mLong = (k: string) => `${['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'][Number(k.slice(5, 7)) - 1]} ${k.slice(0, 4)}`
 
 // ── Signed links ─────────────────────────────────────────────────────────────
-function secretOf(env: any): string {
-  return env.REPORT_LINK_SECRET || env.SESSION_SECRET || env.ENCRYPTION_KEY || env.AUTH_PASSWORD_HASH || 'gershon-client-report'
-}
 export async function reportSig(env: any, no: number | string, month: string): Promise<string> {
   const enc = new TextEncoder()
-  const key = await crypto.subtle.importKey('raw', enc.encode(secretOf(env)), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign'])
+  const key = await crypto.subtle.importKey('raw', enc.encode(await linkSecret(env)), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign'])
   const sig = await crypto.subtle.sign('HMAC', key, enc.encode(`client-report:${no}:${month}`))
   return Array.from(new Uint8Array(sig)).slice(0, 12).map(b => b.toString(16).padStart(2, '0')).join('')
 }

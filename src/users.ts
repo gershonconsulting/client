@@ -10,7 +10,8 @@
 // Users live in KV (COMPANIES_KV, key __app_users__). A LinkedIn account gets in
 // only when it matches a user: bound LinkedIn id → e-mail → owner address →
 // one-time invite link (/login?invite=…) → exact name + LinkedIn profile set.
-// The existing e-mail/password login keeps working as a fallback.
+// E-mail + own password works too; an owner who is locked out uses
+// "First time, or forgot your password?" on /login (link mailed to the owner's address).
 // ─────────────────────────────────────────────────────────────────────────────
 import type { Hono } from 'hono'
 import { inviteEmailSubject, loginEmailSubject } from './ga-subject'
@@ -84,6 +85,10 @@ export async function loadUsers(kv: KVNamespace): Promise<AppUser[]> {
 }
 function withSeed(list: AppUser[]): AppUser[] {
   const out = [...list]
+  // An owner row must always exist: it is what the e-mailed password link signs in as.
+  if (!out.some(m => OWNER_EMAILS.includes(norm(m.email)) || OWNER_EMAILS.includes(norm(m.linkedinEmail)))) {
+    out.push({ ...DEFAULT_USERS[0], id: out.some(m => m.id === 'olivier') ? 'olivier-owner' : 'olivier' })
+  }
   for (const t of TEAM_SEED) if (!out.some(m => norm(m.email) === norm(t.email) || m.id === t.id)) out.push({ ...t })
   return out
 }
@@ -400,7 +405,7 @@ export function registerUsers(app: Hono<any>, deps: UsersDeps, shell: (body: str
     const m = userForEmail(await loadUsers(kv), email)
     if (m && m.email) {
       const rl = `__pwlink_rl__:${m.id}`
-      if (!(await kv.get(rl))) { const r = await sendPasswordEmail(deps, c, m); if (r.ok) await kv.put(rl, '1', { expirationTtl: 300 }) }
+      if (!(await kv.get(rl))) { const r = await sendPasswordEmail(deps, c, m); if (r.ok) await kv.put(rl, '1', { expirationTtl: 300 }); else console.error('[password-link] not sent:', r.error) }
     }
     if (ct.includes('json')) return c.json({ ok: true })
     return c.redirect('/login?sent=1', 302)

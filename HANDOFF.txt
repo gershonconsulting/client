@@ -2,6 +2,14 @@ HANDOFF — gershonconsulting/client (client.gershon.ai / client.gershoncrm.com)
 Updated 2026-10-15 by Claude (2026-10-22 nightly section added). Read the master handoff: gershonconsulting/memory -> HANDOFF.txt
 Rules: Olivier never runs commands/uploads. Executors: Ariel (code/repo), Charles (dashboards).
 
+2026-12-24 security — default password removed (branch security/remove-default-password)
+  ✅ src/auth-secret.ts holds the rules for the shared password, session signing key and report-link key.
+  LOCKED OUT? 1) /login -> "First time, or forgot your password?" -> any owner address -> link mailed to the owner row's
+     e-mail (olivier@attia.com by default; needs RESEND_API_KEY). 2) LinkedIn sign-in (needs LINKEDIN_CLIENT_SECRET).
+     3) Charles sets AUTH_PASSWORD_HASH (SHA-256 of a NEW password) on Pages gershoncrm-client and redeploys.
+  Report links already sent keep working if Cloudflare has REPORT_LINK_SECRET, SESSION_SECRET or ENCRYPTION_KEY;
+     if it has none of them, old links stop (anyone could forge them) and new e-mails carry new ones.
+
 2026-12-02 nightly (2) — login / invite subjects (branch nightly/2026-12-02-subject-leftovers, CI bumps to v1.4.49)
   ✅ src/users.ts password e-mail -> "Client by Gershon.AI - Gershon Consulting - Your login is ready - <Name>"
      (reset: "... - Password reset - <Name>"); invite -> "... - Gershon Consulting - Your access to client results - <Name>".
