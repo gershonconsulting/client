@@ -4,6 +4,7 @@ import { serveStatic } from 'hono/cloudflare-workers'
 import { registerV3, shell as v3Shell } from './v3'
 import { registerUsers, linkedInConfigured, passwordLogin } from './users'
 import { sharedPasswordHash, signingSecret } from './auth-secret'
+import { RECYCLED_KEYS } from './v3-data'
 
 type Bindings = {
   COMPANIES_KV: KVNamespace
@@ -1559,7 +1560,8 @@ async function getAllCompanies(kv: KVNamespace, includeArchived = false) {
     }
   }
 
-  const all = Object.values(merged)
+  // Companies we no longer work with (v3-data RECYCLED_KEYS) count as archived, whatever their stored record says.
+  const all = Object.values(merged).map((c: any) => RECYCLED_KEYS.includes(c.key) ? { ...c, archived: true } : c)
   return includeArchived ? all : all.filter((c: any) => !c.archived)
 }
 

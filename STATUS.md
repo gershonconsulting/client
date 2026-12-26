@@ -1,5 +1,5 @@
 # client.gershon.ai — status
-Last updated: 2026-12-24
+Last updated: 2026-12-26
 
 ## Current state
 - Hono on Cloudflare Pages (project gershoncrm-client), domains client.gershon.ai / client.gershoncrm.com.
@@ -7,6 +7,7 @@ Last updated: 2026-12-24
 - Deploy route: merge to main → GitHub Actions builds and deploys (CI bumps the patch version).
 
 ## ✅ Done
+- ✅ 2026-12-26: #245 PhiTech, #246 Enzymicals AG and #247 Flying Secoya are no longer clients (Olivier). Moved from CLIENT_REGISTRY to RECYCLED_KEYS and out of the first-Friday delivery loop: not shown, no validation row, no report sent. Stored data kept.
 - ✅ 2026-12-24 (security, ready to merge): no built-in password and no guessable signing key any more (src/auth-secret.ts). Personal logins only, unless AUTH_PASSWORD_HASH is set in Cloudflare; the old public hash is refused even there. Sessions signed with SESSION_SECRET, else a key derived from ENCRYPTION_KEY, else a random key kept in KV. Tests run before every deploy (tests/auth.test.mjs) and on pull requests.
 - ✅ 2026-12-01: #229 Altavia — Promote now on for the Alexandre account only (registry services ALL + accountPromote ['Alexandre']); dashboard: Alexandre's row shows the Promote numbers (counted in his score), Anne's row shows "Not in plan"; client page account cards show Promote in plan / not in plan.
 - ✅ 2026-12-01: Promote counts only posts published through Publish from December 2026 on (Olivier: Valos showed every collected post, not ours). src/v3-data.ts PUBLISH_ONLY_FROM + collectPromotePublished → social /api/report/promote?resource=published (social v4.90.0, same Promote key). Followers unchanged; months before Dec unchanged.

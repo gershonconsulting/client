@@ -39,15 +39,13 @@ export const CLIENT_REGISTRY: RegistryEntry[] = [
   { no: 212, name: 'Wallix',                 reportTo: 'ldescormiers@wallix.com', keys: ['wallix'],                 socialId: 'cmp0eqlsx000dbqj3hmvwldbe', services: P_ONLY },
   { no: 229, name: 'Altavia',                reportTo: 'abougel@altavia.co, arouleau@altavia.co', keys: ['altavia', 'altavia-alexandre'], socialId: 'cmp0eqm3y000mbqj321j14ksw', services: ALL, accountPromote: ['Alexandre'], campaigns: ['Anne', 'Alexandre'], accountKeys: { 'altavia': 'Anne', 'altavia-alexandre': 'Alexandre' }, linalysis: ['abougel@altavia.co'] },
   { no: 233, name: 'Valos',                  reportTo: 'dmitri.petratchenko@valos.it', keys: ['valos'],                  socialId: 'cmp0eqlp4000abqj325ow1eyf', services: ALL, linalysis: ['dmitri.petratchenko@valos.it'] },
-  { no: 245, name: 'PhiTech Bioinformatics', reportTo: 'tunahan.cakir@phitech.bio', keys: ['phitech-bioinformatics'], socialId: 'cmoda8pxb000pmayx7fbslr0j', services: ALL },
-  { no: 246, name: 'Enzymicals AG',          reportTo: 'david.liese@enzymicals.com', keys: ['enzymicals-ag'],          socialId: 'cmrumcbd6000011b111l8s53r', services: ALL, linalysis: ['david.liese12@gmail.com'] },
-  { no: 247, name: 'Flying Secoya',          reportTo: 'charles@flyingsecoya.io', keys: ['flying-secoya'],          socialId: 'cmrnknd4e0000q7qo69o3193g', services: ALL },
   { no: 248, name: 'Meteor Biotech',         reportTo: 'amos.lee@meteorbiotech.com', keys: ['meteor-biotech'],         socialId: 'cmrnkoevh0005q7qosaedk2ox', services: ALL, linalysis: ['amoslee89@gmail.com'] },
   { no: 250, name: 'Amphasys',               reportTo: 'markus.bernasconi@amphasys.com', keys: ['amphasys'],               socialId: 'cmv6rya4i0001nh4l1a92cf48', socialExtra: ['cmwjfoooj0001y1s5k9gimhjd'], services: ALL, pipeline: 'agxzfm1haWxmb29nYWVyPAsSDE9yZ2FuaXphdGlvbiIVZ2Vyc2hvbmNvbnN1bHRpbmcuY29tDAsSCFdvcmtmbG93GICAldSgjJUIDA', linalysis: ['markus.bernasconi@amphasys.com'] },
 ]
 
-// Lost clients (Oct 2026): data kept, never shown — Manoeuvre Group, Urban Factory, APM Music.
-export const RECYCLED_KEYS = ['manoeuvre-group', 'urban-factory', 'apm-music']
+// Lost clients: data kept, never shown, no report sent — Manoeuvre Group, Urban Factory, APM Music (Oct 2026);
+// #245 PhiTech, #246 Enzymicals AG (ended 2026-12-01), #247 Flying Secoya (ended 2026-12-24) — Olivier, 2026-12-26.
+export const RECYCLED_KEYS = ['manoeuvre-group', 'urban-factory', 'apm-music', 'phitech-bioinformatics', 'enzymicals-ag', 'flying-secoya']
 
 export function registryByNo(no: number | string): RegistryEntry | null {
   return CLIENT_REGISTRY.find(r => String(r.no) === String(no)) || null
