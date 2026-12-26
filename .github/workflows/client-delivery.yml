@@ -46,7 +46,7 @@ jobs:
       - name: Deliver validated client reports
         if: env.ACTION == 'deliver'
         run: |
-          for NO in 175 200 212 229 233 245 246 247 248 250; do
+          for NO in 175 200 212 229 233 248 250; do
             Q="no=$NO"; [ -n "$MONTH" ] && Q="$Q&month=$MONTH"; [ "$FORCE" = "1" ] && Q="$Q&force=1"
             echo "client $NO:"; curl -s -X POST "$BASE/api/v3/monthly/deliver?$Q"; echo; sleep 2
           done
