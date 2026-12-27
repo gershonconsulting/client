@@ -66,11 +66,13 @@
 
   // ── Dashboard ──
   function dashboard() {
-    var reg, results = {}, gen = 0;
+    var reg, shown = [], results = {}, gen = 0;
     function load() {
       var my = ++gen, m = monthKey(current);
       results = {};
-      $('rows').innerHTML = reg.clients.map(function (r) {
+      // a new client is left out of the months before its reports start (registry reportsFrom)
+      shown = reg.clients.filter(function (r) { return !r.reportsFrom || m >= r.reportsFrom; });
+      $('rows').innerHTML = shown.map(function (r) {
         return '<tr class="row" data-no="' + r.no + '" onclick="location.href=\'/client/' + r.no + '\'"><td><span class="cno">' + r.no + '</span> <b>' + esc(r.name) + '</b></td><td colspan="3"><span class="skeleton">loading three channels…………………………………………</span></td><td class="hide-sm"></td></tr>';
       }).join('');
       $('kpis').innerHTML = '';
@@ -79,7 +81,7 @@
       $('thP').textContent = '· ' + s.promoteTarget + ' posts/' + (s.promoteUnit === 'day' ? 'day' : 'week');
       $('thN').textContent = '· ' + s.acceptTarget + '% accepted';
       $('thE').textContent = '· ' + s.leadsPerMonth + ' leads/user/month';
-      var queue = reg.clients.slice(), running = 0;
+      var queue = shown.slice(), running = 0;
       function next() {
         if (my !== gen) return;
         while (running < 3 && queue.length) {
@@ -117,7 +119,7 @@
         kpi('Network · acceptance', rate + '%', fmt(acc) + ' of ' + fmt(sent) + ' invites · target ' + s.acceptTarget + '%', nb(np)) +
         kpi('Engage · new leads', fmt(leads) + ' <span style="font-size:15px;color:var(--text-muted)">/ ' + fmt(lt) + '</span>', ep + '% of goal' + (month.isCurrent ? ' so far' : ''), ep) +
         kpi('Meetings', fmt(meet), 'prospects moved to meeting or beyond', null);
-      var done = list.length, all = reg.clients.length;
+      var done = list.length, all = shown.length;
       $('summaryText').innerHTML = '<b>' + esc(month.label) + (month.isCurrent ? ' so far' : '') + '</b> — portfolio at <b style="color:' + ({ good: 'var(--success)', warn: 'var(--warn)', crit: 'var(--brand)', none: 'inherit' })[band(sc)] + '">' + (sc == null ? '—' : sc + '%') + '</b> of plan across ' + done + (done < all ? ' of ' + all : '') + ' clients.';
     }
     getJSON('/api/v3/registry').then(function (r) { reg = r; setupSeg(load); load(); });
