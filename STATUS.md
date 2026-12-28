@@ -1,5 +1,5 @@
 # client.gershon.ai — status
-Last updated: 2026-12-27
+Last updated: 2026-12-28
 
 ## Current state
 - Hono on Cloudflare Pages (project gershoncrm-client), domains client.gershon.ai / client.gershoncrm.com.
@@ -19,7 +19,6 @@ Last updated: 2026-12-27
 
 ## ❌ Open
 - ❌ #251 and #252: add the report e-mails in Settings (not in code: this repository is public), and link the Social client, the Streak "… - LG" pipeline and the Linalysis e-mail once they exist. Until then January shows them as data gaps.
-- ❌ src/matrix-stats.ts reads cache keys `v3:cm6:…` but records are written as `v3:cm10:…`, so the Client column of the health matrix finds nothing.
 - ❌ Before merging the 2026-12-24 security PR: owner uses "First time, or forgot your password?" on /login once and confirms the e-mail arrives (olivier@attia.com). Everybody is signed out once at the deploy.
 - ❌ The old shared password stays readable as a hash in git history: change it anywhere it is reused.
 - ❌ Unified design PR (nightly/2026-11-04-client-rebuilt) awaiting merge.
