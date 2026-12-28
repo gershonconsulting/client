@@ -5,7 +5,7 @@
 // ─────────────────────────────────────────────────────────────────────────────
 import type { Hono } from 'hono'
 import {
-  CLIENT_REGISTRY, registryByNo, readSettings, saveSettings, monthWin, lastFullMonthKey, todayNY,
+  CLIENT_REGISTRY, clientsIn, reportedIn, registryByNo, readSettings, saveSettings, monthWin, lastFullMonthKey, todayNY,
   getClientMonth, portfolioOf, servicesFor, clientRecipientsOf, profilesFor, pipelineKeyOf, reportIdOf, type Deps, type V3Settings, type ClientMonth,
 } from './v3-data'
 import { registerHistory, clientProjection } from './v3-history'
@@ -65,7 +65,7 @@ export function shell(opts: { title: string; active: string; h1: string; right?:
 </main></div>
 <div id="toast"></div>
 ${opts.data && opts.data.page === 'client' ? '<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script><script src="/static/campaign.js?v=2" defer></script>' : ''}
-<script src="/static/v3.js?v=11"></script></body></html>`
+<script src="/static/v3.js?v=12"></script></body></html>`
 }
 
 function monthSeg(): string {
@@ -287,14 +287,14 @@ export function registerV3(app: Hono<any>, deps: Deps) {
     const s = await readSettings(c.env.COMPANIES_KV)
     const fresh = c.req.query('fresh') === '1'
     const rows: ClientMonth[] = []
-    for (const r of CLIENT_REGISTRY) rows.push(await getClientMonth(c.env, deps, r, win.key, { fresh, settings: s }))
+    for (const r of clientsIn(win.key)) rows.push(await getClientMonth(c.env, deps, r, win.key, { fresh, settings: s }))
     return htmlV3(c, gapsPage(win.key, win.label, rows))
   })
   app.get('/api/v3/gaps', async (c) => {
     const win = monthWin(c.req.query('month') || todayNY().slice(0, 7))
     const s = await readSettings(c.env.COMPANIES_KV)
     const out = []
-    for (const r of CLIENT_REGISTRY) {
+    for (const r of clientsIn(win.key)) {
       const cm = await getClientMonth(c.env, deps, r, win.key, { fresh: c.req.query('fresh') === '1', settings: s })
       out.push({ no: cm.no, name: cm.name, gaps: cm.gaps })
     }
@@ -379,13 +379,14 @@ export function registerV3(app: Hono<any>, deps: Deps) {
     if (kind === 'client') {
       const r = registryByNo(no || '')
       if (!r) return { error: 'client number required' }
+      if (!reportedIn(r, win.key)) return { error: `${r.name}: reports start in ${monthWin(r.reportsFrom).label}` }
       const cm = await getClientMonth(c.env, deps, r, win.key, { settings: s })
       const h = await storyHistory(c.env, r, s)
       // No link to the interactive report in the client email/PDF (Olivier, 2026-11-05) — the PDF carries the charts.
       return clientModel(cm, win.label, win.key, { insights: insightsOf(cm, h, win.key), history: h, acceptTarget: s.acceptTarget })
     }
     const all: ClientMonth[] = []
-    for (const r of CLIENT_REGISTRY) all.push(await getClientMonth(c.env, deps, r, win.key, { settings: s }))
+    for (const r of clientsIn(win.key)) all.push(await getClientMonth(c.env, deps, r, win.key, { settings: s }))
     const p = portfolioOf(win, all, s)
     return kind === 'internal' ? internalModel(p, s) : kind === 'gaps' ? gapsModel(p, s) : straightinModel(p, s)
   }
@@ -460,7 +461,7 @@ export function registerV3(app: Hono<any>, deps: Deps) {
   interface DeliveryRow { no: number; name: string; active: boolean; pro: string[]; personal: string[]; rec: ApprovalRecord; validated: boolean; delivered: string | null; link: string; pdf: string; blockers: string[] }
   async function deliveryRows(c: any, month: string, s: V3Settings): Promise<DeliveryRow[]> {
     const win = monthWin(month), dw = deliveryWindow(month), out: DeliveryRow[] = []
-    for (const r of CLIENT_REGISTRY) {
+    for (const r of clientsIn(win.key)) {
       const cm = await getClientMonth(c.env, deps, r, win.key, { settings: s }).catch(() => null)
       const active = !!cm && clientModel(cm, win.label, win.key).tiles.length > 0
       const rc = recipientCheck(clientRecipientsOf(r, s))

@@ -1,5 +1,5 @@
 # client.gershon.ai — status
-Last updated: 2026-12-26
+Last updated: 2026-12-28
 
 ## Current state
 - Hono on Cloudflare Pages (project gershoncrm-client), domains client.gershon.ai / client.gershoncrm.com.
@@ -7,6 +7,7 @@ Last updated: 2026-12-26
 - Deploy route: merge to main → GitHub Actions builds and deploys (CI bumps the patch version).
 
 ## ✅ Done
+- ✅ 2026-12-27: #251 Kiwa Digital and #252 DUKE Analytics added to CLIENT_REGISTRY and both scheduled loops, reported from January 2027 (registry `reportsFrom`; earlier months leave them out of the dashboard, gaps, scores and delivery). tests/registry.test.mjs checks the loops always match the registry.
 - ✅ 2026-12-26: #245 PhiTech, #246 Enzymicals AG and #247 Flying Secoya are no longer clients (Olivier). Moved from CLIENT_REGISTRY to RECYCLED_KEYS and out of the first-Friday delivery loop: not shown, no validation row, no report sent. Stored data kept.
 - ✅ 2026-12-24 (security, ready to merge): no built-in password and no guessable signing key any more (src/auth-secret.ts). Personal logins only, unless AUTH_PASSWORD_HASH is set in Cloudflare; the old public hash is refused even there. Sessions signed with SESSION_SECRET, else a key derived from ENCRYPTION_KEY, else a random key kept in KV. Tests run before every deploy (tests/auth.test.mjs) and on pull requests.
 - ✅ 2026-12-01: #229 Altavia — Promote now on for the Alexandre account only (registry services ALL + accountPromote ['Alexandre']); dashboard: Alexandre's row shows the Promote numbers (counted in his score), Anne's row shows "Not in plan"; client page account cards show Promote in plan / not in plan.
@@ -17,6 +18,7 @@ Last updated: 2026-12-26
 - ✅ 2026-11-10: POST /api/machine/leads — read-only lead counts per client (total, week, previous week, last 30 days, months, average per month) for health.gershon.ai's Business tab. Auth = SHA-256 of the client-platform-matrix secret; no new secret.
 
 ## ❌ Open
+- ❌ #251 and #252: add the report e-mails in Settings (not in code: this repository is public), and link the Social client, the Streak "… - LG" pipeline and the Linalysis e-mail once they exist. Until then January shows them as data gaps.
 - ❌ Before merging the 2026-12-24 security PR: owner uses "First time, or forgot your password?" on /login once and confirms the e-mail arrives (olivier@attia.com). Everybody is signed out once at the deploy.
 - ❌ The old shared password stays readable as a hash in git history: change it anywhere it is reused.
 - ❌ Unified design PR (nightly/2026-11-04-client-rebuilt) awaiting merge.

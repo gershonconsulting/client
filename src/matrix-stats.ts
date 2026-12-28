@@ -13,7 +13,7 @@
 //
 // Matching: the person's company is matched to CLIENT_REGISTRY (the Gershon client
 // numbers: 175 Finance Montreal, 200 MAbSilico, 212 Wallix, 229 Altavia, 233 Valos,
-// 245 PhiTech, 246 Enzymicals AG, 247 Flying Secoya, 248 Meteor Biotech, 250 Amphasys)
+// 245 PhiTech, 246 Enzymicals AG, 247 Flying Secoya, 248 Meteor Biotech, 250 Amphasys, 251 Kiwa Digital, 252 DUKE Analytics)
 // by name (case/accents/legal suffixes ignored) or by company key.
 // ok   = the company has a Gershon client number on this platform.
 // note = "#<no>" + the score of the month when a month record is already cached in KV

@@ -23,6 +23,7 @@ export interface RegistryEntry {
   linalysis?: string[]    // Linalysis account email(s) of the LinkedIn profile used for the campaign
   reportTo?: string       // default professional email(s) of the person(s) we run the campaign for — Settings overrides
   pipeline?: string       // Streak pipeline key used when no company record exists for keys[0] (code-level default)
+  reportsFrom?: string    // first month reported (YYYY-MM) for a new client; earlier months leave the client out. Absent = always
   services: Services      // what Gershon delivers for this client (Olivier's table, 2026-10-28); Settings can override
 }
 
@@ -41,7 +42,16 @@ export const CLIENT_REGISTRY: RegistryEntry[] = [
   { no: 233, name: 'Valos',                  reportTo: 'dmitri.petratchenko@valos.it', keys: ['valos'],                  socialId: 'cmp0eqlp4000abqj325ow1eyf', services: ALL, linalysis: ['dmitri.petratchenko@valos.it'] },
   { no: 248, name: 'Meteor Biotech',         reportTo: 'amos.lee@meteorbiotech.com', keys: ['meteor-biotech'],         socialId: 'cmrnkoevh0005q7qosaedk2ox', services: ALL, linalysis: ['amoslee89@gmail.com'] },
   { no: 250, name: 'Amphasys',               reportTo: 'markus.bernasconi@amphasys.com', keys: ['amphasys'],               socialId: 'cmv6rya4i0001nh4l1a92cf48', socialExtra: ['cmwjfoooj0001y1s5k9gimhjd'], services: ALL, pipeline: 'agxzfm1haWxmb29nYWVyPAsSDE9yZ2FuaXphdGlvbiIVZ2Vyc2hvbmNvbnN1bHRpbmcuY29tDAsSCFdvcmtmbG93GICAldSgjJUIDA', linalysis: ['markus.bernasconi@amphasys.com'] },
+  // New clients, first reports for January 2027. All three services are being onboarded in Task.
+  // This repository is public, so their report e-mails go in Settings (no reportTo here).
+  // Still to link once they exist: socialId (Social), pipeline (Streak "… - LG"), linalysis.
+  { no: 251, name: 'Kiwa Digital',           keys: ['kiwa-digital'],           socialId: null, services: ALL, reportsFrom: '2027-01' },
+  { no: 252, name: 'DUKE Analytics',         keys: ['duke-analytics'],         socialId: null, services: ALL, reportsFrom: '2027-01' },
 ]
+
+// Clients reported for a month (YYYY-MM): a new client is left out of the months before its reports start.
+export const reportedIn = (r: RegistryEntry, month: string): boolean => !r.reportsFrom || month >= r.reportsFrom
+export const clientsIn = (month: string): RegistryEntry[] => CLIENT_REGISTRY.filter(r => reportedIn(r, month))
 
 // Lost clients: data kept, never shown, no report sent — Manoeuvre Group, Urban Factory, APM Music (Oct 2026);
 // #245 PhiTech, #246 Enzymicals AG (ended 2026-12-01), #247 Flying Secoya (ended 2026-12-24) — Olivier, 2026-12-26.
