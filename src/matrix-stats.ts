@@ -17,7 +17,7 @@
 // by name (case/accents/legal suffixes ignored) or by company key.
 // ok   = the company has a Gershon client number on this platform.
 // note = "#<no>" + the score of the month when a month record is already cached in KV
-//        (v3:cm6:<month>:<no>, this month first, then last month); "lost client" for
+//        (v3:cm10:<month>:<no>, this month first, then last month); "lost client" for
 //        RECYCLED_KEYS; "no client no." when unmatched.
 // Reads KV only (two GETs per client at most) — never computes, never writes.
 //
@@ -97,7 +97,7 @@ export async function handleMatrixStats(request: Request, env: { COMPANIES_KV: K
         cache.set(no, (async () => {
           for (const m of months) {
             try {
-              const raw = await env.COMPANIES_KV.get(`v3:cm6:${m}:${no}`)
+              const raw = await env.COMPANIES_KV.get(`v3:cm10:${m}:${no}`)
               if (raw) return { month: m, cm: JSON.parse(raw) as ClientMonth }
             } catch { /* miss */ }
           }
