@@ -5,8 +5,15 @@ import { Hono } from 'hono'
 import app from './index'
 import { MATRIX_STATS_PATH, handleMatrixStats } from './matrix-stats'
 import { PW_EYE_JS } from './pw-eye'
+import { isMachinePath, machineAuthorized } from './machine-auth'
 
 const root = new Hono<{ Bindings: { COMPANIES_KV: KVNamespace } }>()
+// 2026-12-28: scheduled routes and chat senders. index.tsx still lists them as public (its session gate
+// lets them through), so strangers are stopped here, before the app. No page of the app calls them.
+root.use('*', async (c, next) => {
+  if (isMachinePath(new URL(c.req.url).pathname) && !(await machineAuthorized(c))) return c.json({ error: 'Unauthorized' }, 401)
+  await next()
+})
 root.all(MATRIX_STATS_PATH, (c) => handleMatrixStats(c.req.raw, c.env))
 
 // 2026-11-19: /login is declared in index.tsx before the page-title middleware, so it is
