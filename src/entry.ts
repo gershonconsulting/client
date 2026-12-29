@@ -6,8 +6,18 @@ import app from './index'
 import { MATRIX_STATS_PATH, handleMatrixStats } from './matrix-stats'
 import { PW_EYE_JS } from './pw-eye'
 
-const root = new Hono<{ Bindings: { COMPANIES_KV: KVNamespace } }>()
+const root = new Hono<{ Bindings: { COMPANIES_KV: KVNamespace; REPORT_CRON_KEY?: string } }>()
 root.all(MATRIX_STATS_PATH, (c) => handleMatrixStats(c.req.raw, c.env))
+
+// 2026-12-28: /api/chat/* needs the cron key (REPORT_CRON_KEY, same as the other scheduled sends) or a signed-in
+// user. The session check is the app's own: a protected address answers 401 when nobody is signed in.
+root.use('/api/chat/*', async (c, next) => {
+  const key = c.env.REPORT_CRON_KEY || ''
+  if (key.length >= 16 && c.req.header('Authorization') === `Bearer ${key}`) return next()
+  const me = await app.request(new URL('/api/chat-access', c.req.url).toString(), { headers: { Cookie: c.req.header('Cookie') || '' } }, c.env as any)
+  if (me.status === 401) return c.json({ error: 'Unauthorized' }, 401)
+  return next()
+})
 
 // 2026-11-19: /login is declared in index.tsx before the page-title middleware, so it is
 // renamed here ("Client by Gershon.AI"), text only; the login flow is untouched.
