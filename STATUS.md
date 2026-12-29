@@ -7,6 +7,8 @@ Last updated: 2026-12-28
 - Deploy route: merge to main → GitHub Actions builds and deploys (CI bumps the patch version).
 
 ## ✅ Done
+- ✅ 2026-12-28 (security, Karen finding 8, part 1): /api/chat/*, /api/reports/weekly/send and /api/reports/monthly/send no longer answer strangers. They need this repository's GitHub Actions identity (no key to store) or REPORT_CRON_KEY. src/machine-auth.ts, called from src/entry.ts; tests/machine-auth.test.mjs.
+- ❌ Karen finding 8, part 2: branch claude/karen-signed-schedules. Merge it only together with the three workflows that sign their calls, or the scheduled client reports stop.
 - ✅ 2026-12-27: #251 Kiwa Digital and #252 DUKE Analytics added to CLIENT_REGISTRY and both scheduled loops, reported from January 2027 (registry `reportsFrom`; earlier months leave them out of the dashboard, gaps, scores and delivery). tests/registry.test.mjs checks the loops always match the registry.
 - ✅ 2026-12-26: #245 PhiTech, #246 Enzymicals AG and #247 Flying Secoya are no longer clients (Olivier). Moved from CLIENT_REGISTRY to RECYCLED_KEYS and out of the first-Friday delivery loop: not shown, no validation row, no report sent. Stored data kept.
 - ✅ 2026-12-24 (security, ready to merge): no built-in password and no guessable signing key any more (src/auth-secret.ts). Personal logins only, unless AUTH_PASSWORD_HASH is set in Cloudflare; the old public hash is refused even there. Sessions signed with SESSION_SECRET, else a key derived from ENCRYPTION_KEY, else a random key kept in KV. Tests run before every deploy (tests/auth.test.mjs) and on pull requests.
