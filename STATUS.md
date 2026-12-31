@@ -7,6 +7,7 @@ Last updated: 2026-12-31
 - Deploy route: merge to main → GitHub Actions builds and deploys (CI bumps the patch version).
 
 ## ✅ Done
+- ✅ 2026-12-31: GET /api/weekly: read-only weekly figures for the board at dash.gershon.ai. Only the board's own signature opens it (public key at gershon-dash.pages.dev/.well-known/dash-jwks.json); no shared key exists. src/dash-auth.ts, src/dash-weekly.ts; tests/dash-weekly.test.mjs.
 - ✅ 2026-12-31: December 2026's client reports go out on Monday, January 4, 2027 (validation until 12:00 PM Eastern, sending from 1:00 PM), not Friday, January 1 (Olivier). DELIVERY_DAY_OVERRIDES in src/v3-approval.ts moves the deadline, the send, the pages and the e-mails; every other month keeps its first Friday. client-delivery.yml starts every hour on January 4 because GitHub runs start 4 to 18 hours late; the app sends each report once (KV mark + Resend Idempotency-Key). tests/delivery-day.test.mjs.
 - ✅ 2026-12-28 (security, Karen finding 8, part 1): /api/chat/*, /api/reports/weekly/send and /api/reports/monthly/send no longer answer strangers. They need this repository's GitHub Actions identity (no key to store) or REPORT_CRON_KEY. src/machine-auth.ts, called from src/entry.ts; tests/machine-auth.test.mjs.
 - ✅ 2026-12-31 (security, Karen finding 8, part 2): the five scheduled /api/v3 routes (monthly run, deliver, summary, approval request, recipients sync) need the same identity. client-delivery, monthly-reports and recipients-sync ask GitHub for a token at each call and fail in red when refused.

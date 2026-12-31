@@ -1,3 +1,5 @@
+import { dashAuthorized, weekFrom } from './dash-auth'
+import { leadsWeekly } from './dash-weekly'
 import { Hono } from 'hono'
 import { cors } from 'hono/cors'
 import { serveStatic } from 'hono/cloudflare-workers'
@@ -239,6 +241,7 @@ const PUBLIC_EXACT_PATHS = [
   '/api/v3/monthly/deliver/summary',
   '/api/v3/approval/request',
   '/api/v3/recipients/sync', // pushes Settings recipients to Social (no input, counts only)
+  '/api/weekly', // weekly board figures; checks the board's signature itself (dash-auth.ts)
   '/api/machine/leads', // read-only lead counts for health.gershon.ai; checks a SHA-256 of the matrix secret
 ]
 
@@ -1571,19 +1574,11 @@ app.get('/api/companies', async (c) => {
   return c.json({ companies: companiesList, count: companiesList.length })
 })
 
-// Read-only lead counts per client for health.gershon.ai (Business tab).
-// POST {secret, weekStart?, weekEnd?} (dates YYYY-MM-DD). Auth: SHA-256 of the
-// client-platform-matrix secret, so no new secret is needed and none is stored here.
-const MACHINE_SECRET_SHA = 'a0bd24f14ca4d279b49b83bd43efad23545ba720156bdbb33c043392e9d33982'
-app.post('/api/machine/leads', async (c) => {
-  let b: any = {}
-  try { b = await c.req.json() } catch {}
-  if (typeof b.secret !== 'string' || (await sha256Hex(b.secret)) !== MACHINE_SECRET_SHA) return c.json({ ok: false, error: 'unauthorized' }, 401)
+/** Leads per active client (Streak boxes by creation date), for `start` <= t < `end`. */
+async function leadCounts(env: Bindings, start: number, end: number): Promise<any[]> {
   const day = 86400000
-  const end = /^\d{4}-\d{2}-\d{2}$/.test(b.weekEnd || '') ? Date.parse(b.weekEnd + 'T00:00:00Z') : Date.now()
-  const start = /^\d{4}-\d{2}-\d{2}$/.test(b.weekStart || '') ? Date.parse(b.weekStart + 'T00:00:00Z') : end - 7 * day
-  const companies = await getAllCompanies(c.env.COMPANIES_KV, false)
-  const rows = await Promise.all(companies.map(async (co: any) => {
+  const companies = await getAllCompanies(env.COMPANIES_KV, false)
+  return Promise.all(companies.map(async (co: any) => {
     try {
       const boxes = await callStreakAPI(`/pipelines/${co.pipelineKey}/boxes`)
       const ts = (Array.isArray(boxes) ? boxes : []).map((x: any) => Number(x.creationTimestamp) || 0).filter(Boolean)
@@ -1599,7 +1594,31 @@ app.post('/api/machine/leads', async (c) => {
       }
     } catch (e: any) { return { key: co.key, name: co.name, error: String(e?.message || e) } }
   }))
+}
+
+// Read-only lead counts per client for health.gershon.ai (Business tab).
+// POST {secret, weekStart?, weekEnd?} (dates YYYY-MM-DD). Auth: SHA-256 of the
+// client-platform-matrix secret, so no new secret is needed and none is stored here.
+const MACHINE_SECRET_SHA = 'a0bd24f14ca4d279b49b83bd43efad23545ba720156bdbb33c043392e9d33982'
+app.post('/api/machine/leads', async (c) => {
+  let b: any = {}
+  try { b = await c.req.json() } catch {}
+  if (typeof b.secret !== 'string' || (await sha256Hex(b.secret)) !== MACHINE_SECRET_SHA) return c.json({ ok: false, error: 'unauthorized' }, 401)
+  const day = 86400000
+  const end = /^\d{4}-\d{2}-\d{2}$/.test(b.weekEnd || '') ? Date.parse(b.weekEnd + 'T00:00:00Z') : Date.now()
+  const start = /^\d{4}-\d{2}-\d{2}$/.test(b.weekStart || '') ? Date.parse(b.weekStart + 'T00:00:00Z') : end - 7 * day
+  const rows = await leadCounts(c.env, start, end)
   return c.json({ ok: true, start: new Date(start).toISOString().slice(0, 10), end: new Date(end).toISOString().slice(0, 10), generated_at: new Date().toISOString(), companies: rows })
+})
+
+// This week's figures for the weekly board. Read-only; only the board's signature opens it (dash-auth.ts).
+app.get('/api/weekly', async (c) => {
+  if (!(await dashAuthorized(c.req.header('Authorization'), 'client'))) return c.json({ error: 'Unauthorized' }, 401)
+  const w = weekFrom(c.req.url)
+  if (!w) return c.json({ error: 'start and end must be a Monday-to-Sunday week' }, 400)
+  const ms = (d: string) => Date.parse(d + 'T00:00:00Z')
+  const rows = await leadCounts(c.env, ms(w.start), ms(w.after))
+  return c.json(leadsWeekly(rows), 200, { 'Cache-Control': 'no-store' })
 })
 
 app.post('/api/companies', async (c) => {
