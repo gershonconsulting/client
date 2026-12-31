@@ -40,27 +40,27 @@ const call = (method, path, auth) => app.request('https://client.gershoncrm.com'
 
 const ROUTES = [
   ['GET', '/api/chat/send-messages'], ['GET', '/api/chat/weekly-reminder'], ['GET', '/api/chat/send-messages/altavia'],
-  ['POST', '/api/reports/weekly/send'], ['POST', '/api/reports/monthly/send'],
+  ['POST', '/api/reports/weekly/send'], ['POST', '/api/reports/monthly/send'], ['POST', '/api/v3/monthly/run?no=200&force=1'],
+  ['POST', '/api/v3/monthly/deliver?no=200&force=1'], ['POST', '/api/v3/monthly/deliver/summary?force=1'],
+  ['POST', '/api/v3/approval/request?force=1'], ['POST', '/api/v3/recipients/sync'],
 ]
-// Any other path under /api/chat/ passes the lock and finds no route: 404 means "let through", and nothing is sent.
-const PROBE = '/api/chat/no-such-route'
 
 test('a stranger is refused on every scheduled route, whatever the key', async () => {
   for (const [m, p] of ROUTES) for (const a of [undefined, 'wrong', 'a.b.c']) assert.equal((await call(m, p, a)).status, 401, `${m} ${p} ${a}`)
 })
 
 test('our own workflow passes; other repository, branch, audience, date or signature does not', async () => {
-  const path = PROBE
-  assert.equal((await call('POST', path, await sign(good))).status, 404)
+  const path = '/api/v3/monthly/run'
+  assert.equal((await call('POST', path, await sign(good))).status, 400) // reached the route: it asks for ?no=
   for (const bad of [{ repository: 'someone/client' }, { ref: 'refs/heads/feature' }, { aud: 'https://report.gershoncrm.com' }, { exp: sec - 600 }, { iss: 'https://evil.example' }])
     assert.equal((await call('POST', path, await sign({ ...good, ...bad }))).status, 401, JSON.stringify(bad))
   assert.equal((await call('POST', path, await sign(good, other.privateKey))).status, 401)
 })
 
 test('the cron key still works, and an unset key never does', async () => {
-  assert.equal((await call('POST', PROBE, 'unit-test-cron-key')).status, 404)
+  assert.equal((await call('POST', '/api/v3/monthly/run', 'unit-test-cron-key')).status, 400)
   const noKey = { COMPANIES_KV: kv() }
-  assert.equal((await app.request('https://client.gershoncrm.com' + PROBE, { method: 'POST', headers: { Authorization: 'Bearer ' } }, noKey)).status, 401)
+  assert.equal((await app.request('https://client.gershoncrm.com/api/v3/monthly/run', { method: 'POST', headers: { Authorization: 'Bearer ' } }, noKey)).status, 401)
 })
 
 test('a machine identity opens nothing else', async () => {
@@ -68,6 +68,11 @@ test('a machine identity opens nothing else', async () => {
   assert.equal((await call('GET', '/api/companies', 'unit-test-cron-key')).status, 401)
 })
 
-test('the scheduled monthly run keeps working', async () => {
-  assert.equal((await call('POST', '/api/v3/monthly/run')).status, 400) // reached the route: it asks for ?no=
+test('every scheduled workflow signs its calls', () => {
+  for (const f of ['monthly-reports', 'client-delivery', 'recipients-sync']) {
+    const y = readFileSync(root + `.github/workflows/${f}.yml`, 'utf8')
+    assert.match(y, /id-token: write/, f)
+    assert.match(y, /audience=https:\/\/client\.gershoncrm\.com/, f)
+    assert.doesNotMatch(y, /curl -s -X POST/, f)
+  }
 })
