@@ -194,13 +194,13 @@ ${profCards}
 // ── Email ────────────────────────────────────────────────────────────────────
 // Client reports go out from client@gershon.ai (Olivier, 2026-11-05) — report in the body + PDF attached.
 const CLIENT_FROM = 'Gershon Consulting <client@gershon.ai>'
-async function sendReport(env: any, m: ReportModel, to: string[], bcc: string[] = [], opts: { subjectPrefix?: string; replyTo?: string } = {}): Promise<{ ok: boolean; id?: string; error?: string }> {
+async function sendReport(env: any, m: ReportModel, to: string[], bcc: string[] = [], opts: { subjectPrefix?: string; replyTo?: string; idempotencyKey?: string } = {}): Promise<{ ok: boolean; id?: string; error?: string }> {
   if (!env.RESEND_API_KEY) return { ok: false, error: 'RESEND_API_KEY not configured on the Cloudflare project' }
   const addr = ((env.REPORT_FROM_EMAIL || '').match(/<([^>]+)>/) || [])[1] || (env.REPORT_FROM_EMAIL && env.REPORT_FROM_EMAIL.includes('@') ? env.REPORT_FROM_EMAIL : 'reports@gershon.ai')
   const from = m.kind === 'client' ? CLIENT_FROM : m.kind === 'internal' ? `GC Client Reports <${addr}>` : m.kind === 'gaps' ? `GC Data Gaps <${addr}>` : `Gershon Consulting <${addr}>`
   const r = await fetch('https://api.resend.com/emails', {
     method: 'POST',
-    headers: { Authorization: `Bearer ${env.RESEND_API_KEY}`, 'Content-Type': 'application/json' },
+    headers: { Authorization: `Bearer ${env.RESEND_API_KEY}`, 'Content-Type': 'application/json', ...(opts.idempotencyKey ? { 'Idempotency-Key': opts.idempotencyKey } : {}) },
     body: JSON.stringify({ from, to, bcc: bcc.length ? bcc : undefined, reply_to: opts.replyTo || undefined, subject: (opts.subjectPrefix || '') + m.subject, html: reportHtml(m), attachments: m.kind === 'gaps' ? undefined : [{ filename: m.filename, content: reportPdfBase64(m) }] }),
   })
   const body = await r.text().catch(() => '')
@@ -478,16 +478,16 @@ export function registerV3(app: Hono<any>, deps: Deps) {
     return out
   }
   const fmtNy = (iso?: string) => iso ? new Date(iso).toLocaleString('en-US', { timeZone: 'America/New_York', weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }) + ' ET' : ''
-  function deliveryTable(rows: DeliveryRow[], who: ApproverId | null, locked: boolean): string {
+  function deliveryTable(rows: DeliveryRow[], who: ApproverId | null, locked: boolean, weekday: string): string {
     const tr = rows.map(d => {
-      const st = d.delivered ? `<span style="color:#057642;font-weight:800">✔ Sent</span>` : !d.active ? `<span style="color:#6e6e73">Nothing to send</span>` : d.blockers.length ? `<span style="color:#b91c1c;font-weight:800">✖ Will NOT be sent</span><div style="font-size:11px;color:#b91c1c">${d.blockers.map(esc).join('<br>')}</div>` : `<span style="color:#057642;font-weight:800">● Ready — goes out Friday</span>`
+      const st = d.delivered ? `<span style="color:#057642;font-weight:800">✔ Sent</span>` : !d.active ? `<span style="color:#6e6e73">Nothing to send</span>` : d.blockers.length ? `<span style="color:#b91c1c;font-weight:800">✖ Will NOT be sent</span><div style="font-size:11px;color:#b91c1c">${d.blockers.map(esc).join('<br>')}</div>` : `<span style="color:#057642;font-weight:800">● Ready — goes out ${weekday}</span>`
       const appr = APPROVERS.map(a => `<div style="font-size:12px">${d.rec[a.id] ? `<span style="color:#057642">✔</span> ${a.label} · ${esc(fmtNy(d.rec[a.id]))}` : `<span style="color:#b91c1c">○</span> ${a.label}`}</div>`).join('')
       const box = who && d.active && !locked && !d.delivered ? `<label style="display:inline-flex;gap:6px;align-items:center;font-weight:700;cursor:pointer"><input type="checkbox" name="ok" value="${d.no}"${d.rec[who] ? ' checked' : ''} style="width:18px;height:18px"> Validated</label>` : ''
       const to = d.pro.length ? esc(d.pro.join(', ')) : '<span style="color:#b91c1c">no professional email</span>'
       return `<tr style="border-top:1px solid #e5e7eb;vertical-align:top"><td style="padding:10px 8px"><b>#${d.no} ${esc(d.name)}</b><div style="font-size:12px;margin-top:3px">${d.active ? `<a href="${esc(d.link)}" target="_blank" style="color:#FE1B04;font-weight:700">Open report</a> · <a href="${esc(d.pdf)}" target="_blank" style="color:#FE1B04">PDF</a>` : ''}</div></td>
         <td style="padding:10px 8px;font-size:12px">${to}${d.personal.length ? `<div style="color:#b76b00">personal, not used: ${esc(d.personal.join(', '))}</div>` : ''}</td><td style="padding:10px 8px">${appr}</td><td style="padding:10px 8px">${st}</td>${who ? `<td style="padding:10px 8px">${box}</td>` : ''}</tr>`
     }).join('')
-    return `<table style="width:100%;border-collapse:collapse;font-size:13px"><thead><tr style="text-align:left;color:#6e6e73;font-size:12px"><th style="padding:6px 8px">Client</th><th style="padding:6px 8px">Sent to (professional)</th><th style="padding:6px 8px">Validation</th><th style="padding:6px 8px">Friday</th>${who ? '<th style="padding:6px 8px">Your validation</th>' : ''}</tr></thead><tbody>${tr}</tbody></table>`
+    return `<table style="width:100%;border-collapse:collapse;font-size:13px"><thead><tr style="text-align:left;color:#6e6e73;font-size:12px"><th style="padding:6px 8px">Client</th><th style="padding:6px 8px">Sent to (professional)</th><th style="padding:6px 8px">Validation</th><th style="padding:6px 8px">${weekday}</th>${who ? '<th style="padding:6px 8px">Your validation</th>' : ''}</tr></thead><tbody>${tr}</tbody></table>`
   }
   // Signed-in user → approver (Aina by her work e-mail or the Settings address; Olivier by any of his addresses)
   function approverForSession(user: string, s: V3Settings): ApproverId | null {
@@ -516,7 +516,7 @@ export function registerV3(app: Hono<any>, deps: Deps) {
 <p style="color:#444;margin:0 0 14px">Each report you tick is sent to the client on <b>${esc(dw.sendLabel)}</b> from client@gershon.ai (report in the email + PDF). ${s.approvalMode === 'both' ? 'Both Aina and Olivier must validate.' : 'One validation (Aina or Olivier) is enough.'} Deadline: <b>${esc(dw.deadlineLabel)}</b> — anything not validated by then is not sent.</p>
 ${msg ? `<div style="background:#ecfdf3;border:1px solid #057642;color:#057642;border-radius:10px;padding:10px 14px;margin-bottom:14px;font-weight:700">${esc(msg)}</div>` : ''}
 ${locked ? `<div style="background:#fef2f2;border:1px solid #b91c1c;color:#b91c1c;border-radius:10px;padding:10px 14px;margin-bottom:14px;font-weight:700">The deadline has passed — validations are locked for this month.</div>` : ''}
-<form method="post"><div style="background:#fff;border:1px solid #e5e7eb;border-radius:12px;padding:8px;overflow:auto">${deliveryTable(rows, who, locked)}</div>
+<form method="post"><div style="background:#fff;border:1px solid #e5e7eb;border-radius:12px;padding:8px;overflow:auto">${deliveryTable(rows, who, locked, dw.weekday)}</div>
 ${locked ? '' : `<div style="margin-top:14px;display:flex;gap:10px;align-items:center"><button type="submit" style="background:#FE1B04;color:#fff;border:0;border-radius:999px;padding:12px 22px;font-weight:800;font-size:15px;cursor:pointer">Save my validation</button><span style="color:#6e6e73;font-size:13px">Unticking removes your validation.</span></div>`}</form>
 </div></body></html>`
   }
@@ -554,14 +554,14 @@ ${locked ? '' : `<div style="margin-top:14px;display:flex;gap:10px;align-items:c
       ? `<a class="btn primary" href="${esc(await approverLink(c.env, originOf(c), month, me))}"><i class="fas fa-circle-check"></i> Validate my reports (${APPROVERS.find(a => a.id === me)!.label})</a>`
       : (await Promise.all(APPROVERS.map(async a => `<a class="btn${a.id === 'olivier' ? ' primary' : ''}" href="${esc(await approverLink(c.env, originOf(c), month, a.id))}"><i class="fas fa-circle-check"></i> Validate as ${a.label}</a>`))).join(' ')
     return htmlV3(c, shell({ title: 'Client delivery', active: 'delivery', h1: `Client delivery · ${esc(monthWin(month).label)} reports`, right: links,
-      body: `<div class="summary"><div class="summary-text">Sent on <b>${esc(dw.sendLabel)}</b> (first Friday) from client@gershon.ai to the client's professional email, report in the email + PDF. Validation by ${s.approvalMode === 'both' ? '<b>Aina and Olivier</b>' : '<b>Aina or Olivier</b>'} required by <b>${esc(dw.deadlineLabel)}</b>; otherwise the report is not sent.</div><a class="btn" href="/settings"><i class="fas fa-sliders"></i> Recipients</a></div><div class="card" style="overflow:auto">${deliveryTable(rows, null, true)}</div>` }))
+      body: `<div class="summary"><div class="summary-text">Sent on <b>${esc(dw.sendLabel)}</b>${dw.onFirstFriday ? ' (first Friday)' : ''} from client@gershon.ai to the client's professional email, report in the email + PDF. Validation by ${s.approvalMode === 'both' ? '<b>Aina and Olivier</b>' : '<b>Aina or Olivier</b>'} required by <b>${esc(dw.deadlineLabel)}</b>; otherwise the report is not sent.</div><a class="btn" href="/settings"><i class="fas fa-sliders"></i> Recipients</a></div><div class="card" style="overflow:auto">${deliveryTable(rows, null, true, dw.weekday)}</div>` }))
   })
   // Approval request / reminder to Aina and Olivier — called by the Thursday schedule (public, harmless: mails approvers only).
   app.post('/api/v3/approval/request', async (c) => {
     const s = await readSettings(c.env.COMPANIES_KV)
     const month = /^\d{4}-\d{2}$/.test(c.req.query('month') || '') ? c.req.query('month')! : upcomingReportMonth(todayNY())
     const dw = deliveryWindow(month)
-    if (c.req.query('force') !== '1' && todayNY() !== dw.thursday && todayNY() !== dw.friday) return c.json({ ok: true, skipped: true, reason: `not the Thursday/first Friday (${dw.thursday} / ${dw.friday})` })
+    if (c.req.query('force') !== '1' && !dw.askDays.includes(todayNY())) return c.json({ ok: true, skipped: true, reason: `not a validation request day (${dw.askDays.join(' / ')})` })
     if (Date.now() > dw.deadline.getTime()) return c.json({ ok: true, skipped: true, reason: 'deadline passed' })
     const rows = await deliveryRows(c, month, s)
     const pending = rows.filter(r => r.active && !r.validated && !r.delivered)
@@ -576,7 +576,7 @@ ${locked ? '' : `<div style="margin-top:14px;display:flex;gap:10px;align-items:c
       const label = monthWin(month).label
       const html = `<div style="font-family:Arial,sans-serif;max-width:640px;color:#111"><div style="font-weight:900;color:#FE1B04">GERSHON · CLIENT REPORTS</div>
 <h2 style="margin:8px 0">${reminder ? 'Reminder — ' : ''}${esc(a.label)}, please validate the ${esc(label)} client reports</h2>
-<p>They go out to clients on <b>${esc(dw.sendLabel)}</b> (first Friday) from client@gershon.ai. Deadline: <b>${esc(dw.deadlineLabel)}</b>. ${s.approvalMode === 'both' ? 'Both Aina and Olivier must validate.' : 'One validation (Aina or Olivier) is enough.'} Anything not validated is <b>not sent</b>.</p>
+<p>They go out to clients on <b>${esc(dw.sendLabel)}</b>${dw.onFirstFriday ? ' (first Friday)' : ''} from client@gershon.ai. Deadline: <b>${esc(dw.deadlineLabel)}</b>. ${s.approvalMode === 'both' ? 'Both Aina and Olivier must validate.' : 'One validation (Aina or Olivier) is enough.'} Anything not validated is <b>not sent</b>.</p>
 <p style="margin:20px 0"><a href="${esc(link)}" style="background:#FE1B04;color:#fff;text-decoration:none;padding:12px 22px;border-radius:999px;font-weight:800">Review &amp; validate</a></p>
 <p style="font-size:13px;color:#444">${pending.length} of ${rows.filter(r => r.active).length} reports still waiting for validation:</p><ul style="font-size:13px">${pending.map(r => `<li>#${r.no} ${esc(r.name)}${r.pro.length ? '' : ' — <span style="color:#b91c1c">no professional email</span>'}</li>`).join('')}</ul></div>`
       out.push({ who: a.id, to, ...(await sendPlain(c.env, to, `${reminder ? 'Reminder: ' : ''}Validate the ${label} client reports by ${dw.deadlineLabel}`, html)) })
@@ -591,8 +591,8 @@ ${locked ? '' : `<div style="margin-top:14px;display:flex;gap:10px;align-items:c
     const no = c.req.query('no') || ''
     const r = registryByNo(no)
     if (!r) return c.json({ error: 'pass ?no=<client>' }, 400)
-    if (c.req.query('force') !== '1' && todayNY() !== dw.friday) return c.json({ ok: true, skipped: true, reason: `today is not the delivery Friday (${dw.friday})` })
-    if (todayNY() < dw.friday) return c.json({ ok: false, skipped: true, reason: 'never before the delivery Friday' })
+    if (c.req.query('force') !== '1' && todayNY() !== dw.day) return c.json({ ok: true, skipped: true, reason: `today is not the delivery day (${dw.day})` })
+    if (todayNY() < dw.day) return c.json({ ok: false, skipped: true, reason: `never before the delivery day (${dw.day})` })
     if (c.req.query('force') !== '1' && Date.now() < dw.sendAt.getTime()) return c.json({ ok: true, skipped: true, reason: `not before ${dw.sendLabel}` })
     const done = await c.env.COMPANIES_KV.get(deliveryKey(month, r.no))
     if (done) return c.json({ ok: true, skipped: true, already: done })
@@ -604,7 +604,7 @@ ${locked ? '' : `<div style="margin-top:14px;display:flex;gap:10px;align-items:c
     const m = await buildModel(c, 'client', month, String(r.no))
     if ('error' in m) return c.json(m, 400)
     if (!m.tiles.length) return block('no activity to report')
-    const res = await sendReport(c.env, m, pro, emails(s.internalEmail), { replyTo: s.approverEmails?.olivier })
+    const res = await sendReport(c.env, m, pro, emails(s.internalEmail), { replyTo: s.approverEmails?.olivier, idempotencyKey: `client-delivery-${month}-${r.no}` })
     if (res.ok) await c.env.COMPANIES_KV.put(deliveryKey(month, r.no), `${new Date().toISOString()} ${res.id || ''} → ${pro.join(',')}`, { expirationTtl: 60 * 60 * 24 * 400 })
     return c.json({ ...res, sent: res.ok, no: r.no, to: pro, subject: m.subject }, res.ok ? 200 : 500)
   })
@@ -613,14 +613,14 @@ ${locked ? '' : `<div style="margin-top:14px;display:flex;gap:10px;align-items:c
     const s = await readSettings(c.env.COMPANIES_KV)
     const month = /^\d{4}-\d{2}$/.test(c.req.query('month') || '') ? c.req.query('month')! : upcomingReportMonth(todayNY())
     const dw = deliveryWindow(month)
-    if (c.req.query('force') !== '1' && todayNY() !== dw.friday) return c.json({ ok: true, skipped: true })
+    if (c.req.query('force') !== '1' && todayNY() !== dw.day) return c.json({ ok: true, skipped: true, reason: `today is not the delivery day (${dw.day})` })
     if (c.req.query('force') !== '1' && Date.now() < dw.sendAt.getTime()) return c.json({ ok: true, skipped: true, reason: `not before ${dw.sendLabel}` })
     const sumKey = `v3:delivery-summary:${month}`
     if (c.req.query('force') !== '1' && await c.env.COMPANIES_KV.get(sumKey)) return c.json({ ok: true, skipped: true, reason: 'summary already sent' })
     await c.env.COMPANIES_KV.put(sumKey, new Date().toISOString(), { expirationTtl: 60 * 60 * 24 * 400 })
     const rows = await deliveryRows(c, month, s)
     const sent = rows.filter(r => r.delivered), held = rows.filter(r => r.active && !r.delivered)
-    const html = `<div style="font-family:Arial,sans-serif;max-width:680px;color:#111"><div style="font-weight:900;color:#FE1B04">GERSHON · CLIENT REPORTS</div><h2 style="margin:8px 0">${esc(monthWin(month).label)} client reports — ${sent.length} sent, ${held.length} held back</h2>${deliveryTable(rows, null, true)}</div>`
+    const html = `<div style="font-family:Arial,sans-serif;max-width:680px;color:#111"><div style="font-weight:900;color:#FE1B04">GERSHON · CLIENT REPORTS</div><h2 style="margin:8px 0">${esc(monthWin(month).label)} client reports — ${sent.length} sent, ${held.length} held back</h2>${deliveryTable(rows, null, true, dw.weekday)}</div>`
     const to = [...new Set([...emails(s.internalEmail), ...emails(s.approverEmails?.aina || ''), ...emails(s.approverEmails?.olivier || '')])]
     return c.json(await sendPlain(c.env, to, `Client reports ${monthWin(month).label}: ${sent.length} sent, ${held.length} held back`, html))
   })

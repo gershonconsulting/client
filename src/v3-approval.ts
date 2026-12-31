@@ -9,6 +9,8 @@
 //    2026-11-06 — was Thursday 6:00 PM). No validation in time = not sent.
 //  • It only goes to professional addresses: personal mailboxes (gmail, yahoo,
 //    hotmail…) are never used; a client with no professional address is blocked.
+//  • One exception (Olivier, 2026-12-31): the December 2026 reports go out on Monday, January 4, 2027
+//    (same hours) instead of Friday, January 1. See DELIVERY_DAY_OVERRIDES.
 // ─────────────────────────────────────────────────────────────────────────────
 
 export type ApproverId = 'aina' | 'olivier'
@@ -59,23 +61,34 @@ export function nyToUtc(dateIso: string, hh: number, mm = 0): Date {
   const asNy = Date.UTC(g('year'), g('month') - 1, g('day'), g('hour') % 24, g('minute'))
   return new Date(guess + (guess - asNy))
 }
-export interface DeliveryWindow { reportMonth: string; friday: string; thursday: string; deadline: Date; deadlineLabel: string; sendAt: Date; sendLabel: string }
-// Report for month M is delivered on the first Friday of month M+1.
+// Report month → delivery day, for the months that do not go out on the first Friday.
+export const DELIVERY_DAY_OVERRIDES: Record<string, string> = {
+  '2026-12': '2027-01-04', // January 1 is a holiday: Monday instead (Olivier, 2026-12-31)
+}
+export function deliveryDayOf(reportMonth: string): string {
+  return DELIVERY_DAY_OVERRIDES[reportMonth] || firstFridayOf(nextMonthKey(reportMonth))
+}
+// askDays = the days the validation request may be e-mailed: the usual Thursday and first Friday, plus the delivery day.
+export interface DeliveryWindow { reportMonth: string; day: string; weekday: string; onFirstFriday: boolean; askDays: string[]; deadline: Date; deadlineLabel: string; sendAt: Date; sendLabel: string }
+// Report for month M is delivered on the first Friday of month M+1, or on its override day.
 export function deliveryWindow(reportMonth: string): DeliveryWindow {
   const friday = firstFridayOf(nextMonthKey(reportMonth))
-  const thursday = dayBefore(friday)
-  const deadline = nyToUtc(friday, 12, 0)
-  const sendAt = nyToUtc(friday, 13, 0)
-  const d = new Date(friday + 'T12:00:00Z')
-  const day = d.toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric', timeZone: 'UTC' })
-  const deadlineLabel = day + ' at 12:00 PM Eastern'
-  const sendLabel = day + ' at 1:00 PM Eastern'
-  return { reportMonth, friday, thursday, deadline, deadlineLabel, sendAt, sendLabel }
+  const day = deliveryDayOf(reportMonth)
+  const deadline = nyToUtc(day, 12, 0)
+  const sendAt = nyToUtc(day, 13, 0)
+  const d = new Date(day + 'T12:00:00Z')
+  const weekday = d.toLocaleDateString('en-US', { weekday: 'long', timeZone: 'UTC' })
+  const dayLabel = d.toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric', timeZone: 'UTC' })
+  const deadlineLabel = dayLabel + ' at 12:00 PM Eastern'
+  const sendLabel = dayLabel + ' at 1:00 PM Eastern'
+  const askDays = [...new Set([dayBefore(friday), friday, day])]
+  return { reportMonth, day, weekday, onFirstFriday: day === friday, askDays, deadline, deadlineLabel, sendAt, sendLabel }
 }
-// The report month whose first-Friday delivery is upcoming (or today) for a given New York date.
+// The report month whose delivery is upcoming (or today) for a given New York date.
 export function upcomingReportMonth(todayNy: string): string {
   const cur = todayNy.slice(0, 7)
-  return todayNy <= firstFridayOf(cur) ? prevMonthKey(cur) : cur
+  const prev = prevMonthKey(cur)
+  return todayNy <= deliveryDayOf(prev) ? prev : cur
 }
 
 // ── Approval state ──────────────────────────────────────────────────────────

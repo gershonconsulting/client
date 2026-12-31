@@ -1,5 +1,5 @@
 # client.gershon.ai — status
-Last updated: 2026-12-28
+Last updated: 2026-12-31
 
 ## Current state
 - Hono on Cloudflare Pages (project gershoncrm-client), domains client.gershon.ai / client.gershoncrm.com.
@@ -7,6 +7,7 @@ Last updated: 2026-12-28
 - Deploy route: merge to main → GitHub Actions builds and deploys (CI bumps the patch version).
 
 ## ✅ Done
+- ✅ 2026-12-31: December 2026's client reports go out on Monday, January 4, 2027 (validation until 12:00 PM Eastern, sending from 1:00 PM), not Friday, January 1 (Olivier). DELIVERY_DAY_OVERRIDES in src/v3-approval.ts moves the deadline, the send, the pages and the e-mails; every other month keeps its first Friday. client-delivery.yml starts every hour on January 4 because GitHub runs start 4 to 18 hours late; the app sends each report once (KV mark + Resend Idempotency-Key). tests/delivery-day.test.mjs.
 - ✅ 2026-12-28 (security, Karen finding 8, part 1): /api/chat/*, /api/reports/weekly/send and /api/reports/monthly/send no longer answer strangers. They need this repository's GitHub Actions identity (no key to store) or REPORT_CRON_KEY. src/machine-auth.ts, called from src/entry.ts; tests/machine-auth.test.mjs.
 - ❌ Karen finding 8, part 2: branch claude/karen-signed-schedules. Merge it only together with the three workflows that sign their calls, or the scheduled client reports stop.
 - ✅ 2026-12-27: #251 Kiwa Digital and #252 DUKE Analytics added to CLIENT_REGISTRY and both scheduled loops, reported from January 2027 (registry `reportsFrom`; earlier months leave them out of the dashboard, gaps, scores and delivery). tests/registry.test.mjs checks the loops always match the registry.
@@ -20,6 +21,8 @@ Last updated: 2026-12-28
 - ✅ 2026-11-10: POST /api/machine/leads — read-only lead counts per client (total, week, previous week, last 30 days, months, average per month) for health.gershon.ai's Business tab. Auth = SHA-256 of the client-platform-matrix secret; no new secret.
 
 ## ❌ Open
+- ❌ January 4, 2027, after 1:00 PM Eastern: check that the validated December reports went out. If GitHub has not started the run, start "Client reports — validation & first-Friday delivery" by hand with action = deliver. Then remove the January 4 line from client-delivery.yml.
+- ❌ Friday delivery in normal months: GitHub starts the 15:00 UTC run 4 to 18 hours late. A start before 1:00 PM Eastern or after midnight sends nothing. Not changed (Olivier kept it to December).
 - ❌ #251 and #252: add the report e-mails in Settings (not in code: this repository is public), and link the Social client, the Streak "… - LG" pipeline and the Linalysis e-mail once they exist. Until then January shows them as data gaps.
 - ❌ Before merging the 2026-12-24 security PR: owner uses "First time, or forgot your password?" on /login once and confirms the e-mail arrives (olivier@attia.com). Everybody is signed out once at the deploy.
 - ❌ The old shared password stays readable as a hash in git history: change it anywhere it is reused.
