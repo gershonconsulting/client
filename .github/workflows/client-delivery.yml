@@ -41,6 +41,10 @@ concurrency:
   group: client-delivery-${{ github.event.inputs.action || (github.event.schedule == '0 14 * * 4' && 'request') || (github.event.schedule == '0 20 * * 4' && 'reminder') || 'deliver' }}
   cancel-in-progress: false
 
+permissions:
+  id-token: write
+  contents: read
+
 jobs:
   run:
     runs-on: ubuntu-latest
@@ -50,20 +54,30 @@ jobs:
       FORCE: ${{ github.event.inputs.force }}
       ACTION: ${{ github.event.inputs.action || (github.event.schedule == '0 14 * * 4' && 'request') || (github.event.schedule == '0 20 * * 4' && 'reminder') || 'deliver' }}
     steps:
+      # The app only answers this workflow's own GitHub identity (src/machine-auth.ts); a token lives a few minutes, so each call asks for a new one.
+      - name: Prepare the signed call
+        run: |
+          cat > "$RUNNER_TEMP/call.sh" <<'EOF'
+          tok=$(curl -sS -H "Authorization: bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" "$ACTIONS_ID_TOKEN_REQUEST_URL&audience=https://client.gershoncrm.com" | jq -r .value)
+          if [ -z "$tok" ] || [ "$tok" = null ]; then echo "no GitHub identity token" >&2; exit 1; fi
+          code=$(curl -sS -o "$RUNNER_TEMP/out.txt" -w '%{http_code}' -X POST -H "Authorization: Bearer $tok" "$1")
+          cat "$RUNNER_TEMP/out.txt"; echo
+          if [ "$code" = 401 ]; then echo "::error::refused (401): $1"; exit 1; fi
+          EOF
       - name: Validation request / reminder
         if: env.ACTION == 'request' || env.ACTION == 'reminder'
         run: |
           Q="x=1"; [ "$ACTION" = "reminder" ] && Q="$Q&reminder=1"; [ -n "$MONTH" ] && Q="$Q&month=$MONTH"; [ "$FORCE" = "1" ] && Q="$Q&force=1"
-          curl -s -X POST "$BASE/api/v3/approval/request?$Q"; echo
+          bash "$RUNNER_TEMP/call.sh" "$BASE/api/v3/approval/request?$Q"
       - name: Deliver validated client reports
         if: env.ACTION == 'deliver'
         run: |
           for NO in 175 200 212 229 233 248 250 251 252; do
             Q="no=$NO"; [ -n "$MONTH" ] && Q="$Q&month=$MONTH"; [ "$FORCE" = "1" ] && Q="$Q&force=1"
-            echo "client $NO:"; curl -s -X POST "$BASE/api/v3/monthly/deliver?$Q"; echo; sleep 2
+            echo "client $NO:"; bash "$RUNNER_TEMP/call.sh" "$BASE/api/v3/monthly/deliver?$Q"; sleep 2
           done
       - name: Summary to Aina, Olivier and report@
         if: env.ACTION == 'deliver'
         run: |
           Q="x=1"; [ -n "$MONTH" ] && Q="$Q&month=$MONTH"; [ "$FORCE" = "1" ] && Q="$Q&force=1"
-          curl -s -X POST "$BASE/api/v3/monthly/deliver/summary?$Q"; echo
+          bash "$RUNNER_TEMP/call.sh" "$BASE/api/v3/monthly/deliver/summary?$Q"
