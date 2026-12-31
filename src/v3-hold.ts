@@ -35,7 +35,7 @@ function markRows(html: string, st: HoldState): string {
     const m = row.match(/<b>#(\d+) /)
     if (!m || !(st.paused || st.holds[m[1]])) return row
     return row
-      .replace('<span style="color:#057642;font-weight:800">● Ready — goes out Friday</span>', '<span style="color:#b91c1c;font-weight:800">⛔ BLOCKED — will not be sent</span>')
+      .replace(/<span style="color:#057642;font-weight:800">● Ready — goes out [A-Za-z]+<\/span>/, '<span style="color:#b91c1c;font-weight:800">⛔ BLOCKED — will not be sent</span>')
       .replace('✖ Will NOT be sent</span>', '✖ Will NOT be sent — ⛔ BLOCKED</span>')
   })
 }

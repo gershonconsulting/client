@@ -8,12 +8,19 @@ name: Client reports — validation & first-Friday delivery
 #   Thu 14:00 UTC  → validation request to Aina + Olivier (signed "Review & validate" link)
 #   Thu 20:00 UTC  → reminder if anything is still not validated
 #   Fri 15:00 UTC  → delivery of every validated report + summary of sent / held back
+#
+# Olivier, 2026-12-31: the December 2026 reports go out on MONDAY, JANUARY 4, 2027 at 1:00 PM
+# Eastern, not Friday, January 1 (DELIVERY_DAY_OVERRIDES in src/v3-approval.ts). GitHub starts
+# scheduled runs 4 to 18 hours late, so January 4 has one start per hour: the app skips every
+# call before 1:00 PM or after that day, and sends each report and the summary only once.
+# The January 4 line can be removed afterwards.
 
 on:
   schedule:
     - cron: '0 14 * * 4'
     - cron: '0 20 * * 4'
     - cron: '0 15 * * 5'
+    - cron: '10 * 4 1 *'
   workflow_dispatch:
     inputs:
       action:
@@ -28,6 +35,11 @@ on:
         description: 'Ignore the calendar check (1 = yes). Validation and professional email are ALWAYS required.'
         required: false
         default: '0'
+
+# One delivery at a time, so two late starts can never send side by side.
+concurrency:
+  group: client-delivery-${{ github.event.inputs.action || (github.event.schedule == '0 14 * * 4' && 'request') || (github.event.schedule == '0 20 * * 4' && 'reminder') || 'deliver' }}
+  cancel-in-progress: false
 
 jobs:
   run:
