@@ -1,7 +1,7 @@
 // Who may call the scheduled routes (2026-12-28, Karen finding 8).
 //
 // These routes send reports or chat messages and used to answer anyone. Now src/entry.ts asks for one of:
-//   • a GitHub Actions identity token from this repository's main branch: a workflow asks GitHub
+//   • a GitHub Actions identity token from this repository's main branch: the workflows ask GitHub
 //     for it (permissions: id-token: write), so there is no shared key to store or replace
 //   • REPORT_CRON_KEY, for the Cloudflare cron Worker in cron/
 // Same check as gershonconsulting/report functions/_lib/oidc.js.
@@ -15,8 +15,12 @@ const JWKS_URL = `${ISSUER}/.well-known/jwks`
 const MACHINE_EXACT = [
   '/api/reports/weekly/send',
   '/api/reports/monthly/send',
+  '/api/v3/monthly/run',
+  '/api/v3/monthly/deliver',
+  '/api/v3/monthly/deliver/summary',
+  '/api/v3/approval/request',
+  '/api/v3/recipients/sync',
 ]
-// Part 2 (branch claude/karen-signed-schedules) must merge together with its three signed workflows.
 export const isMachinePath = (path: string) => MACHINE_EXACT.includes(path) || path.startsWith('/api/chat/')
 
 let cache: { at: number; keys: any[] } = { at: 0, keys: [] }

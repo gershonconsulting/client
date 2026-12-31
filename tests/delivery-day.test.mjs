@@ -40,8 +40,8 @@ function kvWith(approvals = {}) {
   const store = new Map(Object.entries(approvals).map(([no, rec]) => [`v3:approval:2026-12:${no}`, JSON.stringify(rec)]))
   return { store, get: async (k, t) => { const v = store.get(k) ?? null; return v && (t === 'json' || t?.type === 'json') ? JSON.parse(v) : v }, put: async (k, v) => { store.set(k, v) }, delete: async (k) => { store.delete(k) }, list: async () => ({ keys: [], list_complete: true }) }
 }
-const env = kv => ({ COMPANIES_KV: kv, RESEND_API_KEY: 'test', SESSION_SECRET: 'test' })
-const post = async (path, kv) => (await app.request('https://client.gershon.ai' + path, { method: 'POST' }, env(kv))).json()
+const env = kv => ({ COMPANIES_KV: kv, RESEND_API_KEY: 'test', SESSION_SECRET: 'test', REPORT_CRON_KEY: 'unit-test' })
+const post = async (path, kv) => (await app.request('https://client.gershon.ai' + path, { method: 'POST', headers: { Authorization: 'Bearer unit-test' } }, env(kv))).json()
 
 test('December 2026 is validated by noon and sent at 1 PM Eastern on Monday, January 4', () => {
   const w = A.deliveryWindow('2026-12')

@@ -51,7 +51,7 @@ test('the monthly run refuses a client before its first month and sends nothing'
   globalThis.fetch = async () => { calls++; return new Response('{}') }
   const kv = { get: async () => null, put: async () => {}, delete: async () => {}, list: async () => ({ keys: [], list_complete: true }) }
   for (const no of [251, 252]) {
-    const r = await app.request(`https://client.gershon.ai/api/v3/monthly/run?no=${no}&month=2026-11`, { method: 'POST' }, { COMPANIES_KV: kv, RESEND_API_KEY: 'test' })
+    const r = await app.request(`https://client.gershon.ai/api/v3/monthly/run?no=${no}&month=2026-11`, { method: 'POST', headers: { Authorization: 'Bearer unit-test' } }, { COMPANIES_KV: kv, RESEND_API_KEY: 'test', REPORT_CRON_KEY: 'unit-test' })
     assert.equal(r.status, 400)
     assert.match((await r.json()).error, /reports start in January 2027/)
   }

@@ -8,7 +8,7 @@ import { PW_EYE_JS } from './pw-eye'
 import { isMachinePath, machineAuthorized } from './machine-auth'
 
 const root = new Hono<{ Bindings: { COMPANIES_KV: KVNamespace } }>()
-// 2026-12-28: chat senders and the two report senders (src/machine-auth.ts). index.tsx still lists them as public (its session gate
+// 2026-12-28: scheduled routes and chat senders. index.tsx still lists them as public (its session gate
 // lets them through), so strangers are stopped here, before the app. No page of the app calls them.
 root.use('*', async (c, next) => {
   if (isMachinePath(new URL(c.req.url).pathname) && !(await machineAuthorized(c))) return c.json({ error: 'Unauthorized' }, 401)
