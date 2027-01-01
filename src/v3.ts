@@ -65,7 +65,7 @@ export function shell(opts: { title: string; active: string; h1: string; right?:
 </main></div>
 <div id="toast"></div>
 ${opts.data && opts.data.page === 'client' ? '<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script><script src="/static/campaign.js?v=2" defer></script>' : ''}
-<script src="/static/v3.js?v=12"></script></body></html>`
+<script src="/static/ga-dash.js?v=1.0.0" data-tile=".kpi" data-value=".kpi-value" data-grow=".bar>span"></script><script src="/static/v3.js?v=13"></script></body></html>`
 }
 
 function monthSeg(): string {
